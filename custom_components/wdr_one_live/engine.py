@@ -1,0 +1,80 @@
+"""Detection engine (offline-validated 2026-12-29 against the recorded hour).
+
+Band-energy fingerprint + normalized cross-correlation for the entry jingle
+(B), and an ICY first-block reader for the real-time origin title (C).
+All functions are synchronous; callers run them in executors.
+"""
+import json
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+SR = 8000
+FRAME = 2000          # 0.25 s
+HOP = 1000            # 0.125 s
+N_BANDS = 16
+BAND_EDGES = tuple(np.unique(np.geomspace(80, 4000, N_BANDS + 1).astype(int)))
+
+
+def load_template():
+    """Template matrix from the packaged jingle fingerprint."""
+    path = Path(__file__).parent / "jingle_template.json"
+    data = json.loads(path.read_text())
+    matrix = np.asarray(data["matrix"], dtype=np.float32)
+    return matrix, float(data["threshold"]), int(data["refractory_s"])
+
+
+def band_matrix(pcm):
+    """(n_frames, N_BANDS) log band-energy matrix, z-scored per frame."""
+    if len(pcm) < FRAME:
+        return np.zeros((0, N_BANDS), dtype=np.float32)
+    n = 1 + (len(pcm) - FRAME) // HOP
+    idx = np.arange(FRAME)[None, :] + HOP * np.arange(n)[:, None]
+    frames = pcm[idx] * np.hanning(FRAME).astype(np.float32)[None, :]
+    spec = np.abs(np.fft.rfft(frames, FRAME)) ** 2
+    freqs = np.fft.rfftfreq(FRAME, 1.0 / SR)
+    bands = np.zeros((n, N_BANDS), dtype=np.float32)
+    for b in range(N_BANDS):
+        m = (freqs >= BAND_EDGES[b]) & (freqs < BAND_EDGES[b + 1])
+        bands[:, b] = np.sqrt(spec[:, m].sum(axis=1) + 1e-12)
+    feats = np.log1p(bands)
+    mu = feats.mean(axis=1, keepdims=True)
+    sd = feats.std(axis=1, keepdims=True) + 1e-6
+    return ((feats - mu) / sd).astype(np.float32)
+
+
+def match_last_window(pcm_tail, template):
+    """Score of the alignment whose END is the newest frame of pcm_tail.
+
+    pcm_tail must cover at least len(template) frames. Returns the mean
+    cosine similarity of the best (== newest) full-template alignment.
+    """
+    feats = band_matrix(pcm_tail)
+    L = template.shape[0]
+    if feats.shape[0] < L:
+        return None
+    t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
+    window = feats[-L:]
+    w = window / (np.linalg.norm(window, axis=1, keepdims=True) + 1e-6)
+    return float((w * t).sum(axis=1).mean())
+
+
+def read_icy(url, timeout=6.0):
+    """One poll: open the stream, read the first ICY metadata block, return
+    the current StreamTitle. The origin stream updates in real time."""
+    req = urllib.request.Request(
+        url, headers={"Icy-MetaData": "1", "User-Agent": "ha-wdr-one-live/0.1"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        metaint = int(resp.headers.get("icy-metaint", "0") or 0)
+        if not metaint:
+            return None
+        resp.read(metaint)
+        n = resp.read(1)[0] * 16
+        if not n:
+            return None
+        meta = resp.read(n).decode("utf-8", "replace")
+    for part in meta.split(";"):
+        if part.startswith("StreamTitle="):
+            return part[len("StreamTitle="):].strip("'")
+    return None

@@ -1,0 +1,34 @@
+{
+  "domain": "wdr_one_live",
+  "services": {},
+  "config": {
+    "step": {
+      "user": {
+        "title": "WDR 1LIVE Ad Detector",
+        "description": "Detects the hourly 1LIVE ad block in real time (ICY marker + jingle fingerprint). Both detectors only run while the reference player plays 1LIVE inside the configured window.",
+        "data": {
+          "stream_url": "Stream URL to tap (WDR origin)",
+          "ref_player": "Reference media player (kitchen group member)",
+          "window_start_minute": "Detection window start (minute of hour)",
+          "window_end_minute": "Detection window end (exclusive, minute of hour)",
+          "poll_seconds": "ICY poll interval (seconds)",
+          "jingle_threshold": "Jingle match threshold (0–1)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "stream_url": "Stream URL to tap (WDR origin)",
+          "ref_player": "Reference media player (kitchen group member)",
+          "window_start_minute": "Detection window start (minute of hour)",
+          "window_end_minute": "Detection window end (exclusive, minute of hour)",
+          "poll_seconds": "ICY poll interval (seconds)",
+          "jingle_threshold": "Jingle match threshold (0–1)"
+        }
+      }
+    }
+  }
+}

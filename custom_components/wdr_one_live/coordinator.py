@@ -1,0 +1,199 @@
+"""Coordinator: gates both detectors to "reference player playing 1LIVE
+inside the window" and runs C (ICY title poll) and B (jingle audio tap)
+as executor-backed tasks. Outside the gate everything is stopped: zero
+network, zero processes."""
+import asyncio
+import contextlib
+import logging
+import subprocess
+import threading
+import time
+from collections import deque
+
+from homeassistant.core import HomeAssistant
+
+from .const import (
+    CONF_POLL_SECONDS,
+    CONF_REF_PLAYER,
+    CONF_STREAM_URL,
+    CONF_THRESHOLD,
+    CONF_WINDOW_END_MIN,
+    CONF_WINDOW_START_MIN,
+    MARKER_PREFIX,
+)
+from .engine import load_template, match_last_window, read_icy
+
+_LOGGER = logging.getLogger(__name__)
+
+CHUNK_SECONDS = 0.5          # ffmpeg read granularity
+TAIL_SECONDS = 6.0           # rolling PCM kept for matching
+PULSE_SECONDS = 5.0          # binary_sensor stays on this long after a match
+GATE_CHECK_SECONDS = 10.0
+
+
+class OneLiveData:
+    """Shared state the entities render."""
+
+    def __init__(self):
+        self.origin_title = None
+        self.origin_polled_at = None
+        self.marker_on = False
+        self.marker_last_on = None
+        self.jingle_on = False
+        self.jingle_last_match = None
+        self.jingle_last_score = None
+        self.jingle_latency_s = None
+        self.gate_active = False
+
+
+class OneLiveCoordinator:
+    def __init__(self, hass: HomeAssistant, entry):
+        self.hass = hass
+        self.entry = entry
+        self.cfg = {**entry.data, **entry.options}
+        self.data = OneLiveData()
+        self._tasks: list[asyncio.Task] = []
+        self._proc: subprocess.Popen | None = None
+        self._pcm_lock = threading.Lock()
+        self._pcm = bytearray()
+        self._template = None
+        self._threshold = 0.60
+        self._refractory = 60
+        self._last_match_monotonic = 0.0
+        self._c_running = False
+        self._b_running = False
+
+    # ---------- lifecycle ----------
+
+    async def async_start(self):
+        self._template, self._threshold, self._refractory = await self.hass.async_add_executor_job(
+            load_template
+        )
+        self._tasks = [
+            asyncio.create_task(self._gate_loop(), name="wdr_gate"),
+            asyncio.create_task(self._c_loop(), name="wdr_icy"),
+            asyncio.create_task(self._b_loop(), name="wdr_jingle"),
+        ]
+
+    async def async_stop(self):
+        for t in self._tasks:
+            t.cancel()
+        self._stop_ffmpeg()
+
+    # ---------- gating ----------
+
+    def _gated(self) -> bool:
+        minute = time.localtime().tm_min
+        if not (self.cfg.get(CONF_WINDOW_START_MIN, 49)
+                <= minute < self.cfg.get(CONF_WINDOW_END_MIN, 55)):
+            return False
+        state = self.hass.states.get(self.cfg.get(CONF_REF_PLAYER, "media_player.move_2_2"))
+        if state is None or state.state != "playing":
+            return False
+        cid = (state.attributes.get("media_content_id") or "").lower()
+        return "1live" in cid
+
+    async def _gate_loop(self):
+        while True:
+            try:
+                active = self._gated()
+                if active != self.data.gate_active:
+                    self.data.gate_active = active
+                    _LOGGER.info("1LIVE gate %s", "ON" if active else "OFF")
+                self._c_running = active
+                if active and self._proc is None:
+                    self._start_ffmpeg()
+                elif not active and self._proc is not None:
+                    self._stop_ffmpeg()
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("gate loop error")
+            await asyncio.sleep(GATE_CHECK_SECONDS)
+
+    # ---------- C: real-time origin title ----------
+
+    async def _c_loop(self):
+        while True:
+            if not self._c_running:
+                await asyncio.sleep(1.0)
+                continue
+            url = self.cfg.get(CONF_STREAM_URL)
+            poll = self.cfg.get(CONF_POLL_SECONDS, 5)
+            try:
+                title = await self.hass.async_add_executor_job(read_icy, url)
+                self.data.origin_title = title
+                self.data.origin_polled_at = time.time()
+                marker = bool(title and title.startswith(MARKER_PREFIX))
+                self.data.marker_on = marker
+                if marker and self.data.marker_last_on is None:
+                    self.data.marker_last_on = time.time()
+                elif not marker:
+                    self.data.marker_last_on = None
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("ICY poll failed", exc_info=True)
+            await asyncio.sleep(poll)
+
+    # ---------- B: jingle audio tap ----------
+
+    def _start_ffmpeg(self):
+        url = self.cfg.get(CONF_STREAM_URL)
+        cmd = [
+            "ffmpeg", "-nostats", "-loglevel", "error",
+            "-i", url, "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1",
+        ]
+        self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL)
+        threading.Thread(target=self._pump, daemon=True,
+                         name="wdr-ffmpeg-pump").start()
+
+    def _stop_ffmpeg(self):
+        if self._proc is not None:
+            with contextlib.suppress(Exception):
+                self._proc.terminate()
+            self._proc = None
+            with self._pcm_lock:
+                self._pcm.clear()
+
+    def _pump(self):
+        chunk = int(CHUNK_SECONDS * 8000) * 4
+        while self._proc is not None:
+            data = self._proc.stdout.read(chunk)
+            if not data:
+                break
+            with self._pcm_lock:
+                self._pcm.extend(data)
+                keep = int(TAIL_SECONDS * 8000) * 4
+                if len(self._pcm) > keep:
+                    del self._pcm[: len(self._pcm) - keep]
+
+    async def _b_loop(self):
+        while True:
+            if not (self._c_running and self._proc is not None):
+                await asyncio.sleep(1.0)
+                continue
+            if self._proc.poll() is not None:
+                _LOGGER.warning("ffmpeg tap died; gate loop will restart it")
+                self._proc = None
+                continue
+            with self._pcm_lock:
+                tail = bytes(self._pcm)
+            if len(tail) >= int(TAIL_SECONDS * 8000) * 4:
+                import numpy as np
+
+                pcm = np.frombuffer(tail, dtype="<f4").astype(np.float32)
+                score = await self.hass.async_add_executor_job(
+                    match_last_window, pcm, self._template
+                )
+                now = time.monotonic()
+                if score is not None and score >= self._threshold \
+                        and now - self._last_match_monotonic > self._refractory:
+                    self._last_match_monotonic = now
+                    self.data.jingle_on = True
+                    self.data.jingle_last_match = time.time()
+                    self.data.jingle_last_score = score
+                    _LOGGER.info("1LIVE jingle matched, score %.3f", score)
+                    asyncio.create_task(self._pulse_off())
+            await asyncio.sleep(0.25)
+
+    async def _pulse_off(self):
+        await asyncio.sleep(PULSE_SECONDS)
+        self.data.jingle_on = False
