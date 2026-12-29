@@ -1,5 +1,7 @@
 # WDR 1LIVE Ad Detector
 
+Private Home Assistant custom integration. Repo: `tischnu/wdr-one-live-detector`.
+
 Detects the hourly WDR 1LIVE ad block in the kitchen in real time and hands
 the decision to a plain Home Assistant automation. Two independent detectors
 run side by side (they compete; keep whichever wins):
@@ -26,10 +28,10 @@ poll (one ~16 kB connection per poll).
 
 ## Install (Marketplace, the HACS successor)
 
-1. Push this repository to GitHub (repo root = this folder: `hacs.json`,
-   `custom_components/wdr_one_live/`).
-2. HA → Settings → Marketplace → ⋮ → Custom repositories → add the repo URL,
-   category *Integration*.
+1. Repository is on GitHub: `tischnu/wdr-one-live-detector` (private).
+2. HA → Settings → Marketplace → ⋮ → Custom repositories → add
+   `https://github.com/tischnu/wdr-one-live-detector`, category *Integration*
+   (sign in with GitHub for private repos).
 3. Install "WDR 1LIVE Ad Detector", then add the integration (Settings →
    Devices & Services). Defaults match the measured kitchen setup.
 

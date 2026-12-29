@@ -3,10 +3,10 @@
   "name": "WDR 1LIVE Ad Detector",
   "codeowners": ["@tim"],
   "config_flow": true,
-  "documentation": "https://github.com/tim/wdr-one-live-detector",
+  "documentation": "https://github.com/tischnu/wdr-one-live-detector",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/tim/wdr-one-live-detector/issues",
+  "issue_tracker": "https://github.com/tischnu/wdr-one-live-detector/issues",
   "requirements": [],
   "version": "0.1.0"
 }
