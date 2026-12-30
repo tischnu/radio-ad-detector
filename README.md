@@ -1,5 +1,7 @@
 # Adblock for Radio Streams
 
+![logo](logo.png)
+
 You pay the Rundfunkbeitrag — €18.36 a month, whether you listen or not, whether
 you are even home or not. In return, the public broadcasters fund investigative
 journalism, radio plays, and hourly ad breaks — some of which advertise the
