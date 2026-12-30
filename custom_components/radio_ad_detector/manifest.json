@@ -1,6 +1,7 @@
 {
   "domain": "radio_ad_detector",
   "name": "Radio Ad Detector",
+  "categories": ["media_entertainment.music_radio_services"],
   "codeowners": ["@tischnu"],
   "config_flow": true,
   "dependencies": ["ffmpeg"],
