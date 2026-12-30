@@ -1,0 +1,9 @@
+Radio Ad Detector
+Copyright 2026 tischnu
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The audio excerpts in jingles/ (jingle reference audio and captures) are
+recordings of third-party broadcasts. They are not covered by this license
+and remain the property of their respective rights holders. They are kept
+only as reference material for building and testing fingerprints.

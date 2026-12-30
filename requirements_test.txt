@@ -1,3 +1,5 @@
-pytest-homeassistant-custom-component
+# keep habluetooth at the version of the Home Assistant that the test package pins
+pytest-homeassistant-custom-component==0.13.375
+habluetooth==7.1.2
 ha-ffmpeg
 imageio-ffmpeg
