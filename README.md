@@ -28,6 +28,15 @@ entity for other automations. The marker detector additionally requires 2
 marker hits out of the last 3 polls — WDR's load-balanced icecast backends
 disagree by seconds, and single-poll reads can flap between titles.
 
+## Jingle library
+
+WDR rotates entry jingles: the 2026-12-29 evening variant and the 2026-12-30
+morning variant share almost nothing (cross-match 0.45/0.26). The packaged
+`jingle_template.json` is therefore a **library** — the matcher fires when any
+template clears its threshold (all at 0.60). Adding a variant: capture the
+block, run the auto-anchor search (debug/wdr_auto_anchor.py), append a
+template entry. `binary_sensor.1live_jingle` exposes which template hit.
+
 ## Resource use
 
 Both detectors are gated to **reference player playing 1LIVE inside the

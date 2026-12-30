@@ -69,19 +69,26 @@ for name in ("origin", "relay"):
     feats = band_matrix(pcm)
     sc = score_stream(feats, template)
     n = len(sc)
-    gt_frame = int(((block if block is not None else t0abs + 250) - t0abs) * SRATE / HOP) + L - 1
-    lo, hi = max(0, gt_frame - 80), min(n, gt_frame + 80)   # ±10 s
-    best_true = float(sc[lo:hi].max()) if hi > lo else 0.0
-    mask = np.ones(n, dtype=bool)
-    mask[max(0, lo - 240): min(n, hi + 240)] = False        # ±30 s out
-    best_other = float(sc[mask].max()) if mask.any() else 0.0
-    peak_idx = lo + int(np.argmax(sc[lo:hi])) if hi > lo else 0
-    print(f"best score near block onset: {best_true:.3f} @ {hhmmss(t0abs + (peak_idx - L + 1) * HOP / SRATE)}"
-          f" | best elsewhere: {best_other:.3f} | margin x{best_true/max(best_other,1e-6):.1f}")
+    top = np.argsort(sc)[::-1][:5]
+    print("GLOBAL top-5 alignments (start wall, score):")
+    for i in top:
+        print(f"   {hhmmss(t0abs + (i - L + 1) * HOP / SRATE)}  {sc[i]:.3f}")
+    # score max in the block-entry region (first gap -15 s .. +15 s)
+    if block is not None:
+        w0 = int((block - t0abs - 15) * SRATE / HOP)
+        w1 = int((block - t0abs + 15) * SRATE / HOP)
+        w0, w1 = max(0, w0), min(n, w1)
+        if w1 > w0:
+            seg = sc[w0:w1]
+            bi = w0 + int(np.argmax(seg))
+            print(f"block-entry region max: {seg.max():.3f} @ start {hhmmss(t0abs + (bi - L + 1) * HOP / SRATE)}")
+        else:
+            print("block-entry region outside capture range")
     thr = 0.60
     hits = [i for i in range(n) if sc[i] >= thr]
     if hits:
         first = hits[0]
-        print(f"LIVE-RULE (>= {thr}) first fire at jingle-onset ~{hhmmss(t0abs + (first - L + 1) * HOP / SRATE)}")
+        print(f"LIVE-RULE (>= {thr}) first fire at jingle-onset ~{hhmmss(t0abs + (first - L + 1) * HOP / SRATE)}"
+              f" ({len(hits)} frames above)")
     else:
         print(f"LIVE-RULE (>= {thr}): NO hit — the shipped template would NOT fire on this audio")

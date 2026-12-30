@@ -48,4 +48,5 @@ class OneLiveJingleSensor(_Base, BinarySensorEntity):
     @property
     def extra_state_attributes(self):
         d = self._coord.data
-        return {"last_match": d.jingle_last_match, "score": d.jingle_last_score}
+        return {"last_match": d.jingle_last_match, "score": d.jingle_last_score,
+                "template": d.jingle_last_template}

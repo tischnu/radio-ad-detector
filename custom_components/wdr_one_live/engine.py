@@ -17,12 +17,20 @@ N_BANDS = 16
 BAND_EDGES = tuple(np.unique(np.geomspace(80, 4000, N_BANDS + 1).astype(int)))
 
 
-def load_template():
-    """Template matrix from the packaged jingle fingerprint."""
+def load_templates():
+    """Template library from the packaged jingle fingerprint file.
+
+    Accepts both the legacy single-template format and the multi-template
+    format. Returns ([(matrix, threshold), ...], refractory_seconds)."""
     path = Path(__file__).parent / "jingle_template.json"
     data = json.loads(path.read_text())
-    matrix = np.asarray(data["matrix"], dtype=np.float32)
-    return matrix, float(data["threshold"]), int(data["refractory_s"])
+    if "templates" in data:
+        templates = [(np.asarray(t["matrix"], dtype=np.float32), float(t["threshold"]))
+                     for t in data["templates"]]
+    else:
+        templates = [(np.asarray(data["matrix"], dtype=np.float32),
+                      float(data["threshold"]))]
+    return templates, int(data.get("refractory_s", 60))
 
 
 def band_matrix(pcm):
@@ -44,20 +52,25 @@ def band_matrix(pcm):
     return ((feats - mu) / sd).astype(np.float32)
 
 
-def match_last_window(pcm_tail, template):
-    """Score of the alignment whose END is the newest frame of pcm_tail.
-
-    pcm_tail must cover at least len(template) frames. Returns the mean
-    cosine similarity of the best (== newest) full-template alignment.
-    """
-    feats = band_matrix(pcm_tail)
-    L = template.shape[0]
-    if feats.shape[0] < L:
-        return None
-    t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
-    window = feats[-L:]
-    w = window / (np.linalg.norm(window, axis=1, keepdims=True) + 1e-6)
-    return float((w * t).sum(axis=1).mean())
+def match_last_window(pcm_tail, templates):
+    """Best (score, template_index) over the template library for the
+    alignment whose END is the newest frame of pcm_tail."""
+    if not isinstance(templates, list):
+        templates = [templates]
+    best = None
+    for idx, entry in enumerate(templates):
+        template = entry[0] if isinstance(entry, tuple) else entry
+        feats = band_matrix(pcm_tail)
+        L = template.shape[0]
+        if feats.shape[0] < L:
+            continue
+        t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
+        window = feats[-L:]
+        w = window / (np.linalg.norm(window, axis=1, keepdims=True) + 1e-6)
+        score = float((w * t).sum(axis=1).mean())
+        if best is None or score > best[0]:
+            best = (score, idx)
+    return best
 
 
 def score_stream(stream_feats, template):

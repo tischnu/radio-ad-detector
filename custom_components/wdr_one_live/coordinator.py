@@ -21,7 +21,7 @@ from .const import (
     CONF_WINDOW_START_MIN,
     MARKER_PREFIX,
 )
-from .engine import load_template, match_last_window, read_icy
+from .engine import load_templates, match_last_window, read_icy
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class OneLiveData:
         self.jingle_on = False
         self.jingle_last_match = None
         self.jingle_last_score = None
-        self.jingle_latency_s = None
+        self.jingle_last_template = None
         self.gate_active = False
 
 
@@ -84,8 +84,8 @@ class OneLiveCoordinator:
     # ---------- lifecycle ----------
 
     async def async_start(self):
-        self._template, self._threshold, self._refractory = await self.hass.async_add_executor_job(
-            load_template
+        self._templates, self._refractory = await self.hass.async_add_executor_job(
+            load_templates
         )
         self._tasks = [
             asyncio.create_task(self._gate_loop(), name="wdr_gate"),
@@ -212,19 +212,22 @@ class OneLiveCoordinator:
                 import numpy as np
 
                 pcm = np.frombuffer(tail, dtype="<f4").astype(np.float32)
-                score = await self.hass.async_add_executor_job(
-                    match_last_window, pcm, self._template
-                )
+                match = await self.hass.async_add_executor_job(
+                    match_last_window, pcm, self._templates)
                 now = time.monotonic()
-                if score is not None and score >= self._threshold \
-                        and now - self._last_match_monotonic > self._refractory:
-                    self._last_match_monotonic = now
-                    self.data.jingle_on = True
-                    self.data.jingle_last_match = time.time()
-                    self.data.jingle_last_score = score
-                    self._notify()
-                    _LOGGER.info("1LIVE jingle matched, score %.3f", score)
-                    asyncio.create_task(self._pulse_off())
+                if match is not None:
+                    score, idx = match
+                    thr = self._templates[idx][1]
+                    if score >= thr and now - self._last_match_monotonic > self._refractory:
+                        self._last_match_monotonic = now
+                        self.data.jingle_on = True
+                        self.data.jingle_last_match = time.time()
+                        self.data.jingle_last_score = score
+                        self.data.jingle_last_template = idx
+                        self._notify()
+                        _LOGGER.info("1LIVE jingle matched template %d, score %.3f",
+                                     idx, score)
+                        asyncio.create_task(self._pulse_off())
             await asyncio.sleep(0.25)
 
     async def _pulse_off(self):
