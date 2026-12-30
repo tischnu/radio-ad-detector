@@ -11,6 +11,8 @@ stream metadata.
 What you do with that (dim the speaker, play a playlist) is an automation. A
 ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 
+![The ad-detector robot smashing the ad radio](docs/robot.jpg)
+
 ## How it works
 
 - **On:** the intro jingle of an ad break is heard on the stream.
