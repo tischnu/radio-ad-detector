@@ -70,7 +70,8 @@ Pick the ad sensor; the speaker comes with it. When an ad starts, the
 blueprint can:
 
 - **lower the volume** by a percentage of the current volume (`0` = off,
-  `100` = mute), and/or
+  `100` = mute) — grouped speakers are dimmed together and each returns to
+  its own volume, and/or
 - **play other media** (a playlist, favourite or another station). Leave it
   empty to stay on the radio.
 

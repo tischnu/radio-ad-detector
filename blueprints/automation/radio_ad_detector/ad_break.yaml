@@ -4,7 +4,10 @@ blueprint:
     When a Radio Ad Detector "Ad playing" sensor turns on while its speaker
     plays, lower the volume and/or play other media. When the sensor turns
     off again (outro jingle or timeout), the speaker goes back to the radio
-    and its previous volume. Both options can be combined.
+    and its previous volume. Both options can be combined. When the speaker
+    is a group leader, the volume change applies to every speaker in the
+    group and each one returns to its own previous volume.
+    Version 1.1.0
   domain: automation
   source_url: https://github.com/tischnu/radio-ad-detector/blob/main/blueprints/automation/radio_ad_detector/ad_break.yaml
   input:
@@ -71,19 +74,28 @@ conditions:
 
 actions:
   - variables:
-      old_volume: "{{ state_attr(player, 'volume_level') }}"
+      old_volumes: >-
+        {% set ns = namespace(l=[]) %}
+        {% for m in state_attr(player, 'group_members') or [player] %}
+          {% set v = state_attr(m, 'volume_level') %}
+          {% if v is number %}{% set ns.l = ns.l + [[m, v]] %}{% endif %}
+        {% endfor %}
+        {{ ns.l }}
       old_source: "{{ state_attr(player, 'source') }}"
       old_content_id: "{{ state_attr(player, 'media_content_id') }}"
       old_content_type: "{{ state_attr(player, 'media_content_type') or 'music' }}"
-      do_dim: "{{ reduction | float(0) > 0 and old_volume is number }}"
+      do_dim: "{{ reduction | float(0) > 0 and old_volumes | length > 0 }}"
       do_swap: "{{ swap is mapping and (swap.get('media_content_id') or '') != '' }}"
   - if: "{{ do_dim }}"
     then:
-      - action: media_player.volume_set
-        target:
-          entity_id: "{{ player }}"
-        data:
-          volume_level: "{{ (old_volume * (100 - reduction | float) / 100) | round(2) }}"
+      - repeat:
+          for_each: "{{ old_volumes }}"
+          sequence:
+            - action: media_player.volume_set
+              target:
+                entity_id: "{{ repeat.item[0] }}"
+              data:
+                volume_level: "{{ (repeat.item[1] * (100 - reduction | float) / 100) | round(2) }}"
   - if: "{{ do_swap }}"
     then:
       - action: media_player.play_media
@@ -117,8 +129,11 @@ actions:
               media_content_type: "{{ old_content_type }}"
   - if: "{{ do_dim }}"
     then:
-      - action: media_player.volume_set
-        target:
-          entity_id: "{{ player }}"
-        data:
-          volume_level: "{{ old_volume }}"
+      - repeat:
+          for_each: "{{ old_volumes }}"
+          sequence:
+            - action: media_player.volume_set
+              target:
+                entity_id: "{{ repeat.item[0] }}"
+              data:
+                volume_level: "{{ repeat.item[1] }}"
