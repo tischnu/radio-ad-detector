@@ -63,6 +63,10 @@ class RadioAdCoordinator:
         self._last_match_monotonic = 0.0
         self._c_running = False
         self._b_running = False
+        self._diag = {"gate_checks": 0, "gate_on": 0, "icy_polls": 0,
+                      "icy_none": 0, "icy_err": 0, "tap_started": 0,
+                      "tap_alive": False, "pcm_bytes": 0,
+                      "match_ticks": 0, "last_score": None}
 
     # ---------- listener plumbing (entities subscribe on add) ----------
 
@@ -114,10 +118,13 @@ class RadioAdCoordinator:
     async def _gate_loop(self):
         while True:
             try:
+                self._diag["gate_checks"] += 1
                 active = self._gated()
                 if active != self.data.gate_active:
                     self.data.gate_active = active
                     self._notify()
+                    if active:
+                        self._diag["gate_on"] += 1
                     _LOGGER.info("1LIVE gate %s", "ON" if active else "OFF")
                 self._c_running = active
                 if active and self._proc is None:
@@ -146,6 +153,9 @@ class RadioAdCoordinator:
                 continue
             try:
                 title = await self.hass.async_add_executor_job(read_icy, url)
+                self._diag["icy_polls"] += 1
+                if title is None:
+                    self._diag["icy_none"] += 1
                 if title is not None:
                     marker_hits.append(title.startswith(MARKER_PREFIX))
                     confirmed = sum(marker_hits) >= 2
@@ -161,6 +171,7 @@ class RadioAdCoordinator:
                             self.data.marker_last_on = None
                         self._notify()
             except Exception:  # noqa: BLE001
+                self._diag["icy_err"] += 1
                 _LOGGER.warning("ICY poll failed", exc_info=True)
             await asyncio.sleep(poll)
 
@@ -168,6 +179,7 @@ class RadioAdCoordinator:
 
     def _start_ffmpeg(self):
         url = self.cfg.get(CONF_STREAM_URL)
+        self._diag["tap_started"] += 1
         cmd = [
             "ffmpeg", "-nostats", "-loglevel", "error",
             "-i", url, "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1",
@@ -208,6 +220,9 @@ class RadioAdCoordinator:
                 continue
             with self._pcm_lock:
                 tail = bytes(self._pcm)
+            self._diag["tap_alive"] = self._proc is not None and self._proc.poll() is None
+            self._diag["pcm_bytes"] = len(self._pcm)
+            self._diag["match_ticks"] += 1
             if len(tail) >= int(TAIL_SECONDS * 8000) * 4:
                 import numpy as np
 
@@ -216,6 +231,7 @@ class RadioAdCoordinator:
                     match_last_window, pcm, self._templates)
                 now = time.monotonic()
                 if match is not None:
+                    self._diag["last_score"] = match[0]
                     score, idx = match
                     thr = self._templates[idx][1]
                     if score >= thr and now - self._last_match_monotonic > self._refractory:

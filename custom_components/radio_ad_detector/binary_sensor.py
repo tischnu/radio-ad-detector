@@ -49,5 +49,9 @@ class RadioAdJingleSensor(_Base, BinarySensorEntity):
     @property
     def extra_state_attributes(self):
         d = self._coord.data
+        diag = self._coord._diag
         return {"last_match": d.jingle_last_match, "score": d.jingle_last_score,
-                "template": d.jingle_last_template}
+                "template": d.jingle_last_template,
+                "tap_alive": diag["tap_alive"], "pcm_bytes": diag["pcm_bytes"],
+                "match_ticks": diag["match_ticks"], "last_score": diag["last_score"],
+                "tap_started": diag["tap_started"]}

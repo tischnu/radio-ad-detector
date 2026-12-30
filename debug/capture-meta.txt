@@ -1,2 +1,2 @@
-capture start: 2026-12-30 10:48:55 CET
-no relay url
+capture start: 2026-12-30 10:55:16 CET
+relay host: f131.rndfnk.com

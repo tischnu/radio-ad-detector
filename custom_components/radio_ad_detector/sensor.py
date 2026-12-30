@@ -28,4 +28,7 @@ class RadioAdTitleSensor(_Base, SensorEntity):
     @property
     def extra_state_attributes(self):
         d = self._coord.data
-        return {"polled_at": d.origin_polled_at, "gate_active": d.gate_active}
+        diag = self._coord._diag
+        return {"polled_at": d.origin_polled_at, "gate_active": d.gate_active,
+                "icy_polls": diag["icy_polls"], "icy_none": diag["icy_none"],
+                "icy_err": diag["icy_err"]}
