@@ -44,6 +44,9 @@
     "sensor": {
       "last_jingle": {
         "name": "Last ad jingle"
+      },
+      "jingle_confidence": {
+        "name": "Last jingle confidence"
       }
     },
     "switch": {

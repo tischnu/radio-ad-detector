@@ -60,6 +60,7 @@ integration's **Configure** dialog; changes apply immediately.
 |---|---|
 | `binary_sensor.<speaker>_ad_playing` | **On while an ad break plays.** Attributes: `media_player`, `listening`, `stream` (without token), `started`, `trigger` (jingle and score), `last_end_reason` (`outro` / `timeout` / `disabled`). |
 | `sensor.<speaker>_last_ad_jingle` | Time the last jingle (intro or outro) was heard; attributes `jingle`, `role`, `score`. |
+| `sensor.<speaker>_last_jingle_confidence` | Match confidence (0–1) of the last recognised jingle as a numeric state, so it graphs; attributes `jingle`, `role`, `at`, `threshold` (configured minimum). |
 | `switch.<speaker>_ad_detection` | Detection on/off. Off stops ffmpeg and all network use. |
 
 ## Blueprint: dim or play something else
