@@ -6,8 +6,9 @@ blueprint:
     off again (outro jingle or timeout), the speaker goes back to the radio
     and its previous volume. Both options can be combined. When the speaker
     is a group leader, the volume change applies to every speaker in the
-    group and each one returns to its own previous volume.
-    Version 1.1.0
+    group and each one returns to its own previous volume. If the new media
+    does not start within 5 seconds, the swap is retried (up to twice).
+    Version 1.2.0
   domain: automation
   source_url: https://github.com/tischnu/radio-ad-detector/blob/main/blueprints/automation/radio_ad_detector/ad_break.yaml
   input:
@@ -104,6 +105,19 @@ actions:
         data:
           media_content_id: "{{ swap.media_content_id }}"
           media_content_type: "{{ swap.media_content_type }}"
+      - repeat:
+          count: 2
+          sequence:
+            - delay:
+                seconds: 5
+            - if: "{{ old_content_id and state_attr(player, 'media_content_id') == old_content_id }}"
+              then:
+                - action: media_player.play_media
+                  target:
+                    entity_id: "{{ player }}"
+                  data:
+                    media_content_id: "{{ swap.media_content_id }}"
+                    media_content_type: "{{ swap.media_content_type }}"
   - wait_for_trigger:
       - trigger: state
         entity_id: !input ad_sensor
