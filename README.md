@@ -19,6 +19,15 @@ run side by side (they compete; keep whichever wins):
 
 Also exposed: `sensor.1live_origin_title` (live origin ICY title).
 
+## Title polling (option)
+
+`constant_title_poll` (default **off**): with it off, the origin-title poller
+only runs while the gate is active (playing 1LIVE inside the window) and only
+writes state on real changes. Turn it on if you want a constant now-playing
+entity for other automations. The marker detector additionally requires 2
+marker hits out of the last 3 polls — WDR's load-balanced icecast backends
+disagree by seconds, and single-poll reads can flap between titles.
+
 ## Resource use
 
 Both detectors are gated to **reference player playing 1LIVE inside the

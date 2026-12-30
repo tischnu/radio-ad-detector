@@ -45,6 +45,8 @@ FIELDS = {
     CONF_WINDOW_START_MIN: (DEFAULT_WINDOW_START_MIN, _num_box(min=0, max=59)),
     CONF_WINDOW_END_MIN: (DEFAULT_WINDOW_END_MIN, _num_box(min=0, max=59)),
     CONF_POLL_SECONDS: (DEFAULT_POLL_SECONDS, _num_box(min=2, max=60)),
+    CONF_CONSTANT_TITLE_POLL: (
+        DEFAULT_CONSTANT_TITLE_POLL, selector.BooleanSelector()),
     CONF_THRESHOLD: (DEFAULT_THRESHOLD, _num_box(min=0.0, max=1.0, step=0.05)),
 }
 

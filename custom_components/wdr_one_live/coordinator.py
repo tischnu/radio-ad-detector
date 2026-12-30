@@ -131,23 +131,35 @@ class OneLiveCoordinator:
     # ---------- C: real-time origin title ----------
 
     async def _c_loop(self):
+        """Origin title poller. With `constant_title_poll` off (default) it
+        only polls while the gate is active; writes are deduped (state changes
+        only on real title/marker changes) and the marker needs 2 hits out of
+        the last 3 polls — WDR's icecast backends disagree by seconds, so a
+        single poll can carry a stale title."""
+        constant = bool(self.cfg.get(CONF_CONSTANT_TITLE_POLL, False))
+        url = self.cfg.get(CONF_STREAM_URL)
+        poll = self.cfg.get(CONF_POLL_SECONDS, 5)
+        marker_hits: deque = deque(maxlen=3)
         while True:
-            if not self._c_running:
+            if not (self._c_running or constant):
                 await asyncio.sleep(1.0)
                 continue
-            url = self.cfg.get(CONF_STREAM_URL)
-            poll = self.cfg.get(CONF_POLL_SECONDS, 5)
             try:
                 title = await self.hass.async_add_executor_job(read_icy, url)
-                self.data.origin_title = title
-                self.data.origin_polled_at = time.time()
-                marker = bool(title and title.startswith(MARKER_PREFIX))
-                self.data.marker_on = marker
-                if marker and self.data.marker_last_on is None:
-                    self.data.marker_last_on = time.time()
-                elif not marker:
-                    self.data.marker_last_on = None
-                self._notify()
+                if title is not None:
+                    marker_hits.append(title.startswith(MARKER_PREFIX))
+                    confirmed = sum(marker_hits) >= 2
+                    changed = (title != self.data.origin_title
+                               or confirmed != self.data.marker_on)
+                    self.data.origin_title = title
+                    self.data.marker_on = confirmed
+                    if changed:
+                        self.data.origin_polled_at = time.time()
+                        if confirmed and self.data.marker_last_on is None:
+                            self.data.marker_last_on = time.time()
+                        elif not confirmed:
+                            self.data.marker_last_on = None
+                        self._notify()
             except Exception:  # noqa: BLE001
                 _LOGGER.warning("ICY poll failed", exc_info=True)
             await asyncio.sleep(poll)
