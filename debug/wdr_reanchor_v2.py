@@ -5,7 +5,7 @@ Sweep 5-s template windows around it, validate against the morning capture
 import subprocess, sys
 import numpy as np
 
-sys.path.insert(0, "/home/tim/wdr-one-live-detector/custom_components/wdr_one_live")
+sys.path.insert(0, "/home/tim/radio-ad-detector/custom_components/radio_ad_detector")
 from engine import band_matrix, score_stream, load_templates, SR, HOP
 
 SRATE = SR

@@ -8,7 +8,7 @@ Usage: python3 wdr_analyze_capture.py
 import json, subprocess, sys, os
 
 BASE = "/home/tim/adblock-for-radio-streams"
-sys.path.insert(0, "/home/tim/adblock-for-radio-streams/custom_components/radio_adblock")
+sys.path.insert(0, "/home/tim/radio-ad-detector/custom_components/radio_ad_detector")
 from engine import load_template, band_matrix, score_stream, SR, HOP
 
 T0 = "07:48:20"          # capture-meta start (CET)

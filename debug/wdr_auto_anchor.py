@@ -11,7 +11,7 @@ The best template maximizes discrimination, not self-match.
 import subprocess, sys, os
 import numpy as np
 
-sys.path.insert(0, "/home/tim/wdr-one-live-detector/custom_components/wdr_one_live")
+sys.path.insert(0, "/home/tim/radio-ad-detector/custom_components/radio_ad_detector")
 from engine import band_matrix, score_stream, load_template, SR, HOP
 
 BASE = "/home/tim/wdr-one-live-detector"
