@@ -1,122 +1,167 @@
-"""Detection engine (offline-validated 2026-12-29 against the recorded hour).
+"""Jingle fingerprints and the streaming matcher.
 
-Band-energy fingerprint + normalized cross-correlation for the entry jingle
-(B), and an ICY first-block reader for the real-time origin title (C).
-All functions are synchronous; callers run them in executors.
+Pure numpy, no Home Assistant imports: the integration, the tools in
+``tools/`` and the tests all use this one module, so a fingerprint built
+offline scores exactly like it does live.
+
+Feature: 8 kHz mono, 64 ms Hann frames every 16 ms, 24 log-spaced band
+energies (150-3600 Hz), log, per-frame mean removed, unit length. A
+fingerprint is the (frames x 24) matrix of a jingle; the score of an
+alignment is the mean per-frame cosine similarity (1.0 = identical).
 """
+
+from __future__ import annotations
+
 import json
-import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-SR = 8000
-FRAME = 2000          # 0.25 s
-HOP = 1000            # 0.125 s
-N_BANDS = 16
-BAND_EDGES = tuple(np.unique(np.geomspace(80, 4000, N_BANDS + 1).astype(int)))
+SAMPLE_RATE = 8000
+WIN = 512
+HOP = 128
+N_BANDS = 24
+F_MIN = 150.0
+F_MAX = 3600.0
+FEATURE_ID = f"logband-{SAMPLE_RATE}-{WIN}-{HOP}-{N_BANDS}-{int(F_MIN)}-{int(F_MAX)}"
+
+ROLE_INTRO = "intro"
+ROLE_OUTRO = "outro"
+
+_WINDOW = np.hanning(WIN).astype(np.float32)
 
 
-def load_templates():
-    """Template library from the packaged jingle fingerprint file.
-
-    Accepts both the legacy single-template format and the multi-template
-    format. Returns ([(matrix, threshold), ...], refractory_seconds)."""
-    path = Path(__file__).parent / "jingle_template.json"
-    data = json.loads(path.read_text())
-    if "templates" in data:
-        templates = [(np.asarray(t["matrix"], dtype=np.float32), float(t["threshold"]))
-                     for t in data["templates"]]
-    else:
-        templates = [(np.asarray(data["matrix"], dtype=np.float32),
-                      float(data["threshold"]))]
-    return templates, int(data.get("refractory_s", 60))
+def _band_pool() -> np.ndarray:
+    freqs = np.fft.rfftfreq(WIN, 1.0 / SAMPLE_RATE)
+    edges = np.geomspace(F_MIN, F_MAX, N_BANDS + 1)
+    pool = np.zeros((freqs.size, N_BANDS), dtype=np.float32)
+    for band in range(N_BANDS):
+        mask = (freqs >= edges[band]) & (freqs < edges[band + 1])
+        if not mask.any():  # narrow low bands: use the nearest bin
+            mask[np.argmin(np.abs(freqs - (edges[band] + edges[band + 1]) / 2))] = True
+        pool[mask, band] = 1.0 / mask.sum()
+    return pool
 
 
-def band_matrix(pcm):
-    """(n_frames, N_BANDS) log band-energy matrix, z-scored per frame."""
-    if len(pcm) < FRAME:
+_POOL = _band_pool()
+
+
+def features(pcm: np.ndarray) -> np.ndarray:
+    """Normalized feature frames for float PCM at SAMPLE_RATE (frame i starts at i*HOP)."""
+    pcm = np.asarray(pcm, dtype=np.float32)
+    if pcm.size < WIN:
         return np.zeros((0, N_BANDS), dtype=np.float32)
-    n = 1 + (len(pcm) - FRAME) // HOP
-    idx = np.arange(FRAME)[None, :] + HOP * np.arange(n)[:, None]
-    frames = pcm[idx] * np.hanning(FRAME).astype(np.float32)[None, :]
-    spec = np.abs(np.fft.rfft(frames, FRAME)) ** 2
-    freqs = np.fft.rfftfreq(FRAME, 1.0 / SR)
-    bands = np.zeros((n, N_BANDS), dtype=np.float32)
-    for b in range(N_BANDS):
-        m = (freqs >= BAND_EDGES[b]) & (freqs < BAND_EDGES[b + 1])
-        bands[:, b] = np.sqrt(spec[:, m].sum(axis=1) + 1e-12)
-    feats = np.log1p(bands)
-    mu = feats.mean(axis=1, keepdims=True)
-    sd = feats.std(axis=1, keepdims=True) + 1e-6
-    return ((feats - mu) / sd).astype(np.float32)
+    frames = np.lib.stride_tricks.sliding_window_view(pcm, WIN)[::HOP] * _WINDOW
+    power = np.abs(np.fft.rfft(frames, axis=1)) ** 2
+    feats = np.log(power @ _POOL + 1e-10)
+    feats -= feats.mean(axis=1, keepdims=True)
+    feats /= np.linalg.norm(feats, axis=1, keepdims=True) + 1e-6
+    return feats.astype(np.float32)
 
 
-def match_last_window(pcm_tail, templates, scan_frames=4):
-    """Best (score, template_index) over the template library for alignments
-    whose END falls inside the newest chunk (the `scan_frames` frames ending
-    at the newest one).
-
-    The self-peak of a fingerprint template is exactly ONE alignment wide
-    (measured 2026-12-30: 1.00 at the peak, <=0.41 on both neighbours), so
-    the alignment grid must be sampled with NO stride: every alignment is
-    tested once as its end frame arrives (the tap advances 4 frames per
-    0.5-s ffmpeg chunk; a 4-frame scan window covers exactly the newly
-    arrived alignments). A newest-frame-only rule misses ~3 of 4 blocks.
-    """
-    if not isinstance(templates, list):
-        templates = [templates]
-    best = None
-    feats = band_matrix(pcm_tail)
-    n = feats.shape[0]
-    if n == 0:
-        return None
-    w = feats / (np.linalg.norm(feats, axis=1, keepdims=True) + 1e-6)
-    for idx, entry in enumerate(templates):
-        template = entry[0] if isinstance(entry, tuple) else entry
-        L = template.shape[0]
-        if n < L:
-            continue
-        t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
-        for e in range(max(L - 1, n - scan_frames), n):
-            window = w[e - L + 1: e + 1]
-            score = float((window * t).sum(axis=1).mean())
-            if best is None or score > best[0]:
-                best = (score, idx)
-    return best
-
-
-def score_stream(stream_feats, template):
-    """Offline scorer: mean cosine similarity for every full-template
-    alignment ending at frame i (used by the validation workflow)."""
-    n = stream_feats.shape[0]
-    L = template.shape[0]
-    if n < L:
+def scores(feats: np.ndarray, template: np.ndarray) -> np.ndarray:
+    """Score of every full alignment; element k = alignment starting at frame k."""
+    length = template.shape[0]
+    if feats.shape[0] < length:
         return np.zeros(0, dtype=np.float32)
-    t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
-    s = stream_feats / (np.linalg.norm(stream_feats, axis=1, keepdims=True) + 1e-6)
-    out = np.zeros(n - L + 1, dtype=np.float32)
-    for k in range(L):
-        out += (s[k: k + n - L + 1] * t[k]).sum(axis=1)
-    return out / L
+    windows = np.lib.stride_tricks.sliding_window_view(feats, length, axis=0)
+    return np.einsum("nbl,lb->n", windows, template) / length
 
 
-def read_icy(url, timeout=6.0, max_blocks=12):
-    """One poll: open the stream and read ICY metadata blocks until a
-    non-empty one yields a StreamTitle. Icecast pads empty metadata blocks,
-    so the first block after connect is often empty — scan a few."""
-    req = urllib.request.Request(
-        url, headers={"Icy-MetaData": "1", "User-Agent": "ha-wdr-one-live/0.1"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        metaint = int(resp.headers.get("icy-metaint", "0") or 0)
-        if not metaint:
-            return None
-        for _ in range(max_blocks):
-            resp.read(metaint)
-            n = resp.read(1)[0] * 16
-            if n:
-                meta = resp.read(n).decode("utf-8", "replace")
-                for part in meta.split(";"):
-                    if part.startswith("StreamTitle="):
-                        return part[len("StreamTitle="):].strip("'")
-    return None
+@dataclass(frozen=True)
+class Jingle:
+    """One fingerprint from the library."""
+
+    id: str
+    role: str
+    family: str
+    frames: np.ndarray
+
+    @property
+    def duration(self) -> float:
+        return self.frames.shape[0] * HOP / SAMPLE_RATE
+
+
+def load_fingerprint(path: Path) -> Jingle:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if data.get("feature") != FEATURE_ID:
+        raise ValueError(f"{path}: feature {data.get('feature')!r} != {FEATURE_ID!r}")
+    if data["role"] not in (ROLE_INTRO, ROLE_OUTRO):
+        raise ValueError(f"{path}: unknown role {data['role']!r}")
+    return Jingle(
+        id=data["id"],
+        role=data["role"],
+        family=data.get("family", ""),
+        frames=np.asarray(data["frames"], dtype=np.float32),
+    )
+
+
+def load_library(folder: Path) -> list[Jingle]:
+    return [load_fingerprint(p) for p in sorted(Path(folder).glob("*.json"))]
+
+
+def fingerprint_json(jingle_id: str, role: str, family: str, pcm: np.ndarray, source: str) -> dict:
+    """Fingerprint document for a PCM cut that contains exactly the jingle."""
+    frames = features(pcm)
+    return {
+        "id": jingle_id,
+        "role": role,
+        "family": family,
+        "feature": FEATURE_ID,
+        "duration_s": round(frames.shape[0] * HOP / SAMPLE_RATE, 3),
+        "source": source,
+        "frames": [[round(float(v), 3) for v in row] for row in frames],
+    }
+
+
+@dataclass(frozen=True)
+class Hit:
+    jingle: Jingle
+    score: float
+    start_sample: int  # stream sample index where the matched jingle starts
+
+
+class StreamMatcher:
+    """Feeds PCM chunks and tests every alignment once, as its last frame arrives.
+
+    Score peaks are only ~0.1 s wide, so no alignment may be skipped. Cost
+    per second of audio: 63 FFTs of 512 points plus one small dot product
+    per jingle frame, far below 1 % of one core even with many jingles.
+    """
+
+    def __init__(self, jingles: list[Jingle], threshold: float) -> None:
+        self.jingles = jingles
+        self.threshold = threshold
+        self._keep = max((j.frames.shape[0] for j in jingles), default=1) - 1
+        self.reset()
+
+    def reset(self) -> None:
+        self._pcm = np.zeros(0, dtype=np.float32)
+        self._feats = np.zeros((0, N_BANDS), dtype=np.float32)
+        self._frames_done = 0
+
+    def feed(self, pcm: np.ndarray) -> list[Hit]:
+        """Best hit per jingle among the alignments completed by this chunk."""
+        self._pcm = np.concatenate([self._pcm, np.asarray(pcm, dtype=np.float32)])
+        new = features(self._pcm)
+        n_new = new.shape[0]
+        if n_new == 0:
+            return []
+        self._pcm = self._pcm[n_new * HOP:]
+        history = np.concatenate([self._feats, new])
+        first_frame = self._frames_done - self._feats.shape[0]
+        self._frames_done += n_new
+        hits = []
+        for jingle in self.jingles:
+            length = jingle.frames.shape[0]
+            offset = max(0, history.shape[0] - (n_new + length - 1))
+            result = scores(history[offset:], jingle.frames)
+            if result.size == 0:
+                continue
+            best = int(np.argmax(result))
+            if result[best] >= self.threshold:
+                start_frame = first_frame + offset + best
+                hits.append(Hit(jingle, float(result[best]), start_frame * HOP))
+        self._feats = history[max(0, history.shape[0] - self._keep):] if self._keep else history[:0]
+        return hits

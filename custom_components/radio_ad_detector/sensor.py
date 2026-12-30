@@ -1,34 +1,31 @@
-"""Sensor: live origin ICY title (C feed)."""
-from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import ConfigEntry
+"""Sensor: when the last jingle (intro or outro) was heard, with its score."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
-from .coordinator import RadioAdCoordinator
-from .entity_base import _Base
-
-
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
-                            async_add_entities: AddEntitiesCallback) -> None:
-    coord: RadioAdCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([RadioAdTitleSensor(coord, entry)])
+from . import RadioAdConfigEntry
+from .entity import StationEntity
 
 
-class RadioAdTitleSensor(_Base, SensorEntity):
-    _attr_name = "1LIVE origin title"
-    _attr_unique_id = "radio_ad_detector_title"
-    _attr_object_id = "1live_origin_title"
-    _attr_icon = "mdi:radio"
+async def async_setup_entry(
+    hass: HomeAssistant, entry: RadioAdConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+) -> None:
+    async_add_entities([LastJingleSensor(entry.runtime_data, "last_jingle")])
+
+
+class LastJingleSensor(StationEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
 
     @property
-    def native_value(self):
-        return self._coord.data.origin_title
+    def native_value(self) -> datetime | None:
+        return self.runner.last_jingle_at
 
     @property
-    def extra_state_attributes(self):
-        d = self._coord.data
-        diag = self._coord._diag
-        return {"polled_at": d.origin_polled_at, "gate_active": d.gate_active,
-                "icy_polls": diag["icy_polls"], "icy_none": diag["icy_none"],
-                "icy_err": diag["icy_err"]}
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        return self.runner.last_jingle

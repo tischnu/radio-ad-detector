@@ -1,0 +1,122 @@
+blueprint:
+  name: Radio ad break - dim or play something else
+  description: >-
+    When a Radio Ad Detector "Ad playing" sensor turns on while the speaker
+    plays, lower the volume and/or play other media. When the sensor turns
+    off again (outro jingle or timeout), the speaker goes back to the radio
+    and its previous volume. Both options can be combined.
+  domain: automation
+  source_url: https://github.com/tischnu/radio-ad-detector/blob/main/blueprints/automation/radio_ad_detector/ad_break.yaml
+  input:
+    ad_sensor:
+      name: Ad sensor
+      selector:
+        entity:
+          filter:
+            - integration: radio_ad_detector
+              domain: binary_sensor
+    player:
+      name: Speaker
+      description: The media player that plays the radio (for grouped speakers, the group leader).
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+    volume_reduction:
+      name: Lower volume by
+      description: Percent of the current volume to drop during the ad. 0 = keep the volume, 100 = mute.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 5
+          unit_of_measurement: "%"
+    swap_media:
+      name: Play instead (optional)
+      description: A playlist, favourite or other station to play during the ad. Leave empty to stay on the radio.
+      default: {}
+      selector:
+        media: {}
+    max_wait_minutes:
+      name: Give up after
+      description: Restore anyway if the ad sensor has not turned off after this long.
+      default: 15
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+
+mode: single
+max_exceeded: silent
+
+variables:
+  player: !input player
+  reduction: !input volume_reduction
+  swap: !input swap_media
+  wait_minutes: !input max_wait_minutes
+
+triggers:
+  - trigger: state
+    entity_id: !input ad_sensor
+    from: "off"
+    to: "on"
+
+conditions:
+  - condition: template
+    value_template: "{{ is_state(player, 'playing') }}"
+
+actions:
+  - variables:
+      old_volume: "{{ state_attr(player, 'volume_level') }}"
+      old_source: "{{ state_attr(player, 'source') }}"
+      old_content_id: "{{ state_attr(player, 'media_content_id') }}"
+      old_content_type: "{{ state_attr(player, 'media_content_type') or 'music' }}"
+      do_dim: "{{ reduction | float(0) > 0 and old_volume is number }}"
+      do_swap: "{{ swap is mapping and (swap.get('media_content_id') or '') != '' }}"
+  - if: "{{ do_dim }}"
+    then:
+      - action: media_player.volume_set
+        target:
+          entity_id: "{{ player }}"
+        data:
+          volume_level: "{{ (old_volume * (100 - reduction | float) / 100) | round(2) }}"
+  - if: "{{ do_swap }}"
+    then:
+      - action: media_player.play_media
+        target:
+          entity_id: "{{ player }}"
+        data:
+          media_content_id: "{{ swap.media_content_id }}"
+          media_content_type: "{{ swap.media_content_type }}"
+  - wait_for_trigger:
+      - trigger: state
+        entity_id: !input ad_sensor
+        to: "off"
+    timeout: "{{ wait_minutes | int * 60 }}"
+    continue_on_timeout: true
+  - if: "{{ do_swap }}"
+    then:
+      - choose:
+          - conditions: "{{ old_source and old_source in (state_attr(player, 'source_list') or []) }}"
+            sequence:
+              - action: media_player.select_source
+                target:
+                  entity_id: "{{ player }}"
+                data:
+                  source: "{{ old_source }}"
+        default:
+          - action: media_player.play_media
+            target:
+              entity_id: "{{ player }}"
+            data:
+              media_content_id: "{{ old_content_id }}"
+              media_content_type: "{{ old_content_type }}"
+  - if: "{{ do_dim }}"
+    then:
+      - action: media_player.volume_set
+        target:
+          entity_id: "{{ player }}"
+        data:
+          volume_level: "{{ old_volume }}"

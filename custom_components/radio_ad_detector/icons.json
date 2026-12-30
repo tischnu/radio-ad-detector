@@ -1,0 +1,19 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "ad_playing": {
+        "default": "mdi:radio",
+        "state": { "on": "mdi:advertisements" }
+      }
+    },
+    "sensor": {
+      "last_jingle": { "default": "mdi:music-note" }
+    },
+    "switch": {
+      "detection": {
+        "default": "mdi:ear-hearing",
+        "state": { "off": "mdi:ear-hearing-off" }
+      }
+    }
+  }
+}
