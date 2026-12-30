@@ -1,0 +1,23 @@
+{
+  "station": "WDR 1LIVE",
+  "stream_url": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3",
+  "note": "Seconds into each capture where the jingle audio starts and ends (tools/align.py, verified with tools/scan.py). Captures are origin-stream excerpts kept as regression material.",
+  "captures": {
+    "captures/20261229-1052.mp3": {
+      "wall_start": "2026-12-29 10:52:25",
+      "intro": [15.659, 18.539],
+      "outro": [91.400, 93.620],
+      "outro_note": "station cut the outro after 2.2 s"
+    },
+    "captures/20261230-0752.mp3": {
+      "wall_start": "2026-12-30 07:52:27 (estimated)",
+      "intro": [27.889, 30.768]
+    },
+    "captures/20261230-1350.mp3": {
+      "wall_start": "2026-12-30 13:50:51",
+      "intro": [72.110, 74.990],
+      "outro": [172.260, 175.280],
+      "outro_note": "full-length outro; source of the outro fingerprint"
+    }
+  }
+}

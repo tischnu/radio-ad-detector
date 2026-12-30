@@ -1,8 +1,6 @@
-# scratch artifacts of the debug rounds (canonical copies live in captures/)
-debug/origin.mp3
-debug/relay.mp3
-debug/ffmpeg-*.log
-debug/capture-meta.txt
-debug/round-analysis.txt
 __pycache__/
 *.pyc
+.pytest_cache/
+.venv/
+# raw recordings before they are trimmed and labelled
+jingles/*/raw/

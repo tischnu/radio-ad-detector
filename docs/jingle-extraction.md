@@ -1,0 +1,124 @@
+# Jingle extraction playbook (for agents)
+
+Goal: add a station's ad-break **intro** jingle (and **outro**, if the station
+has one) to the fingerprint library, verified against real captures. The
+user only has to say roughly when ads run and, if no fingerprint exists yet,
+roughly where they heard the jingle. You do the rest.
+
+Everything runs from the repo root. Tools need Python with numpy and an
+ffmpeg (`ffmpeg` on PATH, or `pip install imageio-ffmpeg`).
+
+## 1. Ask the user
+
+- Station name and a short `family` id (e.g. `wdr-1live`).
+- Stream URL. Prefer the station's own (origin) stream over aggregator
+  relays; radio-browser.info or the station website list it.
+- When ad breaks usually start (minutes past the hour), e.g. "around :52".
+- Whether the station plays an outro jingle when the ads end.
+
+## 2. Record ad breaks
+
+Schedule a recording that starts about 2 minutes before the expected break
+and runs about 8 minutes. Run it as a background process so it survives
+until the time comes, and tell the user when it will be ready:
+
+```powershell
+python tools/capture.py <URL> --at 13:50 --minutes 8 --out jingles/<family>/raw/20270102-1350.mp3
+```
+
+Get **at least two breaks, ideally three**, from different hours or days:
+`align.py` needs two copies, and a third shows that the jingle does not vary.
+`jingles/*/raw/` is git-ignored.
+
+## 3. Find the jingle roughly
+
+- **A fingerprint for this station already exists:** let it guess, no user
+  needed:
+  `python tools/scan.py jingles/<family>/raw/*.mp3 --top 3`.
+  A top score ≥ 0.85 is the jingle (the start time is printed).
+- **New station:** ask the user to listen to each recording and give the
+  approximate time (mm:ss) where the ad jingle plays, and the outro if
+  there is one. A guess within ±3 s is enough; do not ask for more
+  precision.
+
+## 4. Pin it down to the millisecond
+
+```powershell
+python tools/align.py jingles/<family>/raw/A.mp3@1:12 jingles/<family>/raw/B.mp3@15 jingles/<family>/raw/C.mp3@27
+```
+
+It aligns the copies by waveform cross-correlation and prints, per capture,
+where the identical audio starts and ends, which copy is the cleanest, and a
+ready `fingerprint.py` command.
+
+- Expect an identical span of about 1–3 s and similarity > 0.85 per copy.
+- "no common audio found": a hint is off by more than the radius (try
+  `--radius 10`), or that capture has no (or a different) jingle. Check it with
+  the user.
+- A jingle heard only once (often the outro at first) cannot be aligned.
+  `python tools/align.py file.mp3@2:53 --segments` lists the sound/silence
+  segments around the hint; jingles are usually framed by short silences.
+  Ask the user to confirm the segment.
+
+## 5. Cut the fingerprint
+
+Use the cleanest copy. The start is 0.1 s after the aligned onset (skips the
+crossfade); the length is **2.0 s**:
+
+```powershell
+python tools/fingerprint.py jingles/<family>/raw/C.mp3 --start 72.21 --end 74.21 --id <family>-intro --role intro --family <family>
+```
+
+- 2.0 s detects about 2 s after the jingle starts, before the ad itself
+  begins, with a large margin. Shorter is less specific; longer only delays
+  detection.
+- **Outro:** use its *first* 2.0 s. Stations cut outros short (1LIVE: a 3.0 s
+  outro, aired cut after 2.2 s), so the end is unreliable.
+- Avoid stretches with voice-over. If every copy has one, fingerprint the
+  part before it.
+
+This writes `custom_components/radio_ad_detector/fingerprints/<id>.json`
+(shipped) and `jingles/<family>/<id>.wav` (reference audio, repo only).
+
+## 6. Validate
+
+1. Trim each capture to the interesting part (about 75 s before the intro
+   until shortly after the outro or timeout), re-encode it, and store it:
+   ```powershell
+   ffmpeg -ss <start> -t <seconds> -i jingles/<family>/raw/X.mp3 -ac 1 -b:a 96k jingles/<family>/captures/X.mp3
+   ```
+   Never join MP3s with the concat demuxer: the timeline gets garbled.
+2. Rerun `tools/align.py` on the trimmed captures and write the
+   onset/offset per capture to `jingles/<family>/labels.json` (copy the
+   format from `jingles/wdr-1live/labels.json`).
+3. `python tools/scan.py "jingles/*/captures/*.mp3"` across **all** families:
+   - each labelled jingle: HIT with score ≥ 0.85 (the default confidence is 0.75)
+   - best non-hit per jingle and capture: ≤ 0.65
+   - the new fingerprints must not hit another family's captures, and
+     existing ones must not hit the new captures
+4. `pytest tests/test_engine.py -q` must pass. It runs the live matcher over
+   every labelled capture.
+
+If a true copy scores low (voice-over, a different mix), add a second
+fingerprint with a suffix (`<family>-intro-2`) rather than lowering the
+default confidence.
+
+## 7. Ship
+
+- Add the station to `custom_components/radio_ad_detector/presets.json`
+  (name, stream URL, ad slots, e.g. `"49-56"`).
+- Add a row to the station table in `README.md`.
+- Bump `version` in `manifest.json`.
+- Commit the fingerprints, `jingles/<family>/` (wav, trimmed captures,
+  `labels.json`) and the preset. Delete `jingles/<family>/raw/`.
+
+## Lessons from 1LIVE
+
+- Rough human estimates were about 2.6 s early. Always align; never trust a
+  hand-written offset.
+- The lowest-quality copy sets the safety margin; check the minimum true
+  score, not the average.
+- Intro and outro share sound design but not audio: they score about 0.5
+  against each other. That is fine at 0.75 confidence.
+- Score peaks are about 0.1 s wide. A matcher that skips alignments misses
+  jingles.
