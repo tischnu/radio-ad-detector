@@ -12,6 +12,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_CONSTANT_TITLE_POLL,
+    DEFAULT_CONSTANT_TITLE_POLL,
     CONF_POLL_SECONDS,
     CONF_REF_PLAYER,
     CONF_STREAM_URL,
