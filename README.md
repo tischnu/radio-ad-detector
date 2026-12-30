@@ -11,6 +11,8 @@ stream metadata.
 What you do with that (dim the speaker, play a playlist) is an automation. A
 ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 
+![The HA house character smashing a smart speaker blaring radio advertisements](docs/explainer.jpg)
+
 ## How it works
 
 - **Setup:** pick the speaker you listen to the radio on. That's it. No
