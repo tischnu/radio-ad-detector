@@ -36,8 +36,8 @@ ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 
 ## Install
 
-1. Home Assistant 2026.11+ ? **Settings** ? **Marketplace** ? ? ?
-   **Custom repositories** ? add `https://github.com/tischnu/radio-ad-detector`,
+1. Home Assistant 2026.11+ → **Settings** → **Marketplace** → ⋮ →
+   **Custom repositories** → add `https://github.com/tischnu/radio-ad-detector`,
    type *Integration*, then install **Radio Ad Detector**.
 2. Add a speaker:
    [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=radio_ad_detector)
@@ -51,7 +51,7 @@ integration's **Configure** dialog; changes apply immediately.
 |---|---|
 | Ad slots | Up to 3 minute ranges per hour where ad breaks *start*, e.g. `46-56` or `20-23, 46-56` (inclusive, may wrap past :59). |
 | Maximum ad break length | Fallback off-timer if no outro jingle is heard (default 4 min). |
-| Detection confidence | Minimum match score (default 75 %). Real jingles score 90?99 %, other audio stays below about 60 %. |
+| Detection confidence | Minimum match score (default 75 %). Real jingles score 90–99 %, other audio stays below about 60 %. |
 | Fallback stream URL | Optional. Only used when the speaker plays live radio without exposing a URL (some app-provided stations). |
 
 ## Entities (on the speaker's device)
@@ -82,7 +82,7 @@ volume.
 
 | Station | Intro | Outro | Typical ad slots |
 |---|---|---|---|
-| WDR 1LIVE | ? | ? | `46-56` |
+| WDR 1LIVE | ✓ | ✓ | `46-56` |
 
 Fingerprints are in `custom_components/radio_ad_detector/fingerprints/`. They
 are feature matrices, not audio. The reference audio, labelled captures and
@@ -102,6 +102,6 @@ how to add a station are in [`jingles/`](jingles) and
 
 ## License
 
-Code and fingerprints: [Apache-2.0](LICENSE), copyright 2026 tischnu. The audio
+Code and fingerprints: [Apache-2.0](LICENSE), copyright 2026 Tim Schnurpfeil (tischnu). The audio
 excerpts in `jingles/` are third-party broadcast recordings and are not covered
 by this license (see [NOTICE](NOTICE)).
