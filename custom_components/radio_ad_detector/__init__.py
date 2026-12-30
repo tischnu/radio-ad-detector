@@ -4,14 +4,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.const import Platform
 
 from .const import DOMAIN
-from .coordinator import OneLiveCoordinator
+from .coordinator import RadioAdCoordinator
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
-    coord = OneLiveCoordinator(hass, entry)
+    coord = RadioAdCoordinator(hass, entry)
     await coord.async_start()
     hass.data[DOMAIN][entry.entry_id] = coord
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

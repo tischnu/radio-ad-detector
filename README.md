@@ -1,4 +1,4 @@
-# Adblock for Radio Streams
+# Radio Ad Detector
 
 ![logo](logo.png)
 
@@ -7,7 +7,7 @@ you are even home or not. In return, the public broadcasters fund investigative
 journalism, radio plays, and hourly ad breaks — some of which advertise the
 Rundfunkbeitrag itself.
 
-This Home Assistant integration skips those breaks on your Sonos. Consider it
+**Radio Ad Detector** is a Home Assistant integration that skips those breaks on your Sonos. Consider it
 the receipt.
 
 Two detectors run side by side (they compete; keep whichever wins):
@@ -43,11 +43,11 @@ poll (one ~16 kB connection per poll).
 
 ## Install (Marketplace, the HACS successor)
 
-Repository: `tischnu/adblock-for-radio-streams`.
+Repository: `tischnu/radio-ad-detector`.
 
 1. HA → Settings → Marketplace → ⋮ → Custom repositories → add
-   `https://github.com/tischnu/adblock-for-radio-streams`, category *Integration*.
-2. Install "Adblock for Radio Streams", then add the integration under
+   `https://github.com/tischnu/radio-ad-detector`, category *Integration*.
+2. Install "Radio Ad Detector", then add the integration under
    Devices & Services. Defaults match the measured kitchen setup.
 
 ## The consuming automation

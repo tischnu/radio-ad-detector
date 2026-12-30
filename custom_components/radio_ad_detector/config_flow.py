@@ -64,7 +64,7 @@ def build_schema(entry=None) -> vol.Schema:
     return vol.Schema(fields)
 
 
-class WdrOneLiveFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
+class RadioAdDetectorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input=None):
@@ -80,10 +80,10 @@ class WdrOneLiveFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry):
         """Modern pattern: no config_entry argument to OptionsFlow itself —
         the framework provides self.config_entry."""
-        return WdrOneLiveOptionsFlow()
+        return RadioAdDetectorOptionsFlow()
 
 
-class WdrOneLiveOptionsFlow(config_entries.OptionsFlow):
+class RadioAdDetectorOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)

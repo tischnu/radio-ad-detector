@@ -31,7 +31,7 @@ PULSE_SECONDS = 5.0          # binary_sensor stays on this long after a match
 GATE_CHECK_SECONDS = 10.0
 
 
-class OneLiveData:
+class RadioAdData:
     """Shared state the entities render."""
 
     def __init__(self):
@@ -46,12 +46,12 @@ class OneLiveData:
         self.gate_active = False
 
 
-class OneLiveCoordinator:
+class RadioAdCoordinator:
     def __init__(self, hass: HomeAssistant, entry):
         self.hass = hass
         self.entry = entry
         self.cfg = {**entry.data, **entry.options}
-        self.data = OneLiveData()
+        self.data = RadioAdData()
         self._listeners: set = set()
         self._tasks: list[asyncio.Task] = []
         self._proc: subprocess.Popen | None = None

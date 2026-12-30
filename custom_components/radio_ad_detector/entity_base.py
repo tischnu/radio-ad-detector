@@ -4,17 +4,17 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
-from .coordinator import OneLiveCoordinator
+from .coordinator import RadioAdCoordinator
 
 
 class _Base(Entity):
     _attr_has_entity_name = True
 
-    def __init__(self, coord: OneLiveCoordinator, entry: ConfigEntry):
+    def __init__(self, coord: RadioAdCoordinator, entry: ConfigEntry):
         self._coord = coord
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name="Adblock for Radio Streams",
+            name="Radio Ad Detector",
             entry_type=DeviceEntryType.SERVICE,
             manufacturer="bios-bernhard",
         )
