@@ -13,55 +13,59 @@ ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 
 ## How it works
 
-- **On:** the intro jingle of an ad break is heard on the stream.
-- **Off:** the outro jingle is heard, or the configured maximum ad length runs
-  out (default 4 min), whichever comes first.
-- **When it listens:** only inside your ad slots (minutes of the hour, e.g.
-  `49-56`), only while the detection switch is on, and, if you pick a media
-  player, only while that player plays. It keeps listening past the slot
-  while an ad runs, to hear the outro. Otherwise there is no ffmpeg process
-  and no network traffic.
+- **Setup:** pick the speaker you listen to the radio on. That's it. No
+  stream URL and no station: the integration reads the stream the speaker
+  plays (for Sonos, from its media content id, including the fresh access
+  token) and listens to exactly that.
+- **On:** the intro jingle of an ad break is heard.
+- **Off:** the outro jingle is heard, or the maximum ad length runs out
+  (default 4 min), whichever comes first.
+- **When it listens:** only inside your ad slots (minutes of the hour,
+  default `46-56`), only while the speaker plays a live radio stream, and only
+  while the detection switch is on. Tracks (Spotify, files) are skipped. While
+  an ad runs it keeps listening to the same stream, even if an automation
+  switched the speaker away, to hear the outro. Otherwise there is no ffmpeg
+  process and no network traffic.
 - **Cost while listening:** one ffmpeg process decoding the stream to 8 kHz
-  mono (about 1 % of a small CPU core). The matcher itself uses about 0.03 %
-  for two jingles and 0.13 % for twenty, so many stations stay cheap.
-- **Jingles are not tied to a station:** every stream is matched against the
-  whole fingerprint library, so a changed stream URL or station name does not
-  break detection.
+  mono (about 1 % of a small CPU core). The matcher uses about 0.03 % for two
+  jingles and 0.13 % for twenty.
+- **Any station in the library:** every stream is matched against all known
+  jingles, so switching stations or changed stream URLs just work.
 
 ## Install
 
-1. Home Assistant 2026.11+ → **Settings** → **Marketplace** → ⋮ →
-   **Custom repositories** → add `https://github.com/tischnu/radio-ad-detector`,
+1. Home Assistant 2026.11+ ? **Settings** ? **Marketplace** ? ? ?
+   **Custom repositories** ? add `https://github.com/tischnu/radio-ad-detector`,
    type *Integration*, then install **Radio Ad Detector**.
-2. Add a station:
+2. Add a speaker:
    [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=radio_ad_detector)
-   Pick a station from the list (settings are filled in) or *Other stream*.
-   Add the integration once per station.
+   For grouped (synced) speakers, add one member of the group; they all play
+   the same stream.
 
-Everything can be changed later under the integration's **Configure** dialog.
-The change applies immediately.
+The entities appear on the speaker's device. Tune them under the
+integration's **Configure** dialog; changes apply immediately.
 
 | Option | Meaning |
 |---|---|
-| Stream URL | The station's audio stream. ffmpeg reads it only while listening. |
-| Only listen while this player plays | Optional media player. Leave it empty to listen in every slot. |
-| Ad slots | Up to 3 minute ranges per hour where ad breaks *start*, e.g. `49-56` or `20-23, 49-56` (inclusive, may wrap past :59). |
+| Ad slots | Up to 3 minute ranges per hour where ad breaks *start*, e.g. `46-56` or `20-23, 46-56` (inclusive, may wrap past :59). |
 | Maximum ad break length | Fallback off-timer if no outro jingle is heard (default 4 min). |
-| Detection confidence | Minimum match score (default 75 %). Real jingles score 90–99 %, other audio stays below about 60 %. |
+| Detection confidence | Minimum match score (default 75 %). Real jingles score 90?99 %, other audio stays below about 60 %. |
+| Fallback stream URL | Optional. Only used when the speaker plays live radio without exposing a URL (some app-provided stations). |
 
-## Entities (per station)
+## Entities (on the speaker's device)
 
 | Entity | Description |
 |---|---|
-| `binary_sensor.<station>_ad_playing` | **On while an ad break plays.** Attributes: `listening`, `started`, `trigger` (jingle and score), `last_end_reason` (`outro` / `timeout` / `disabled`). |
-| `sensor.<station>_last_jingle` | Time the last jingle (intro or outro) was heard; attributes `jingle`, `role`, `score`. |
-| `switch.<station>_detection` | Detection on/off. Off stops ffmpeg and all network use. |
+| `binary_sensor.<speaker>_ad_playing` | **On while an ad break plays.** Attributes: `media_player`, `listening`, `stream` (without token), `started`, `trigger` (jingle and score), `last_end_reason` (`outro` / `timeout` / `disabled`). |
+| `sensor.<speaker>_last_ad_jingle` | Time the last jingle (intro or outro) was heard; attributes `jingle`, `role`, `score`. |
+| `switch.<speaker>_ad_detection` | Detection on/off. Off stops ffmpeg and all network use. |
 
 ## Blueprint: dim or play something else
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftischnu%2Fradio-ad-detector%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fradio_ad_detector%2Fad_break.yaml)
 
-When the ad sensor turns on while the chosen speaker plays, the blueprint can:
+Pick the ad sensor; the speaker comes with it. When an ad starts, the
+blueprint can:
 
 - **lower the volume** by a percentage of the current volume (`0` = off,
   `100` = mute), and/or
@@ -74,9 +78,9 @@ volume.
 
 ## Stations in the library
 
-| Station | Intro | Outro | Preset slots |
+| Station | Intro | Outro | Typical ad slots |
 |---|---|---|---|
-| WDR 1LIVE | ✓ | ✓ | `49-56` |
+| WDR 1LIVE | ? | ? | `46-56` |
 
 Fingerprints are in `custom_components/radio_ad_detector/fingerprints/`. They
 are feature matrices, not audio. The reference audio, labelled captures and
@@ -85,10 +89,13 @@ how to add a station are in [`jingles/`](jingles) and
 
 ## Notes
 
-- The detector usually hears the station's own stream earlier than the speaker
+- The detector usually hears the stream slightly earlier than the speaker
   plays it (speakers buffer), so it reacts before the ad is audible. For the
   same reason, the speaker may still play the last second of an ad after the
   sensor turns off.
+- Upgrading from 0.3.0: existing entries are migrated automatically; their
+  stream URL becomes the fallback URL. For the full experience, delete the
+  entry and add your speaker instead.
 - Development: see [AGENTS.md](AGENTS.md).
 
 ## License

@@ -1,8 +1,7 @@
-"""Config and options flow: pick a preset station, then adjust everything at any time."""
+"""Config flow: pick the speaker. Options: slots, max length, confidence, fallback URL."""
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 import voluptuous as vol
@@ -13,46 +12,33 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
     CONF_AD_SLOTS,
     CONF_CONFIDENCE,
+    CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
-    CONF_PRESET,
-    CONF_STREAM_URL,
     DEFAULT_AD_SLOTS,
     DEFAULT_CONFIDENCE,
     DEFAULT_MAX_AD_MINUTES,
     DOMAIN,
-    PRESET_CUSTOM,
-    PRESETS_FILE,
     parse_slots,
 )
 
+DEFAULT_OPTIONS = {
+    CONF_AD_SLOTS: DEFAULT_AD_SLOTS,
+    CONF_MAX_AD_MINUTES: DEFAULT_MAX_AD_MINUTES,
+    CONF_CONFIDENCE: DEFAULT_CONFIDENCE,
+}
 
-def _load_presets() -> dict[str, dict[str, str]]:
-    return json.loads(PRESETS_FILE.read_text(encoding="utf-8"))
 
-
-def _station_schema(values: dict[str, Any], with_name: bool) -> vol.Schema:
-    fields: dict[Any, Any] = {}
-    if with_name:
-        fields[vol.Required(CONF_NAME, default=values.get(CONF_NAME, ""))] = selector.TextSelector()
-    fields.update(
+def _options_schema(values: dict[str, Any]) -> vol.Schema:
+    return vol.Schema(
         {
-            vol.Required(CONF_STREAM_URL, default=values.get(CONF_STREAM_URL, "")): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-            ),
-            vol.Optional(
-                CONF_MEDIA_PLAYER, description={"suggested_value": values.get(CONF_MEDIA_PLAYER)}
-            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="media_player")),
-            vol.Required(
-                CONF_AD_SLOTS, default=values.get(CONF_AD_SLOTS, DEFAULT_AD_SLOTS)
-            ): selector.TextSelector(),
+            vol.Required(CONF_AD_SLOTS, default=values.get(CONF_AD_SLOTS, DEFAULT_AD_SLOTS)): selector.TextSelector(),
             vol.Required(
                 CONF_MAX_AD_MINUTES, default=values.get(CONF_MAX_AD_MINUTES, DEFAULT_MAX_AD_MINUTES)
             ): selector.NumberSelector(
@@ -67,53 +53,35 @@ def _station_schema(values: dict[str, Any], with_name: bool) -> vol.Schema:
                     min=50, max=99, step=1, unit_of_measurement="%", mode=selector.NumberSelectorMode.SLIDER
                 )
             ),
+            vol.Optional(
+                CONF_FALLBACK_URL, description={"suggested_value": values.get(CONF_FALLBACK_URL)}
+            ): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL)),
         }
     )
-    return vol.Schema(fields)
-
-
-def _validate(user_input: dict[str, Any]) -> dict[str, str]:
-    try:
-        parse_slots(user_input[CONF_AD_SLOTS])
-    except ValueError:
-        return {CONF_AD_SLOTS: "invalid_slots"}
-    return {}
 
 
 class RadioAdDetectorConfigFlow(ConfigFlow, domain=DOMAIN):
-    VERSION = 1
-
-    def __init__(self) -> None:
-        self._defaults: dict[str, Any] = {}
+    VERSION = 2
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        presets = await self.hass.async_add_executor_job(_load_presets)
         if user_input is not None:
-            self._defaults = dict(presets.get(user_input[CONF_PRESET], {}))
-            return await self.async_step_station()
-        options = [selector.SelectOptionDict(value=key, label=p["name"]) for key, p in presets.items()]
-        options.append(selector.SelectOptionDict(value=PRESET_CUSTOM, label="Other stream"))
+            player = user_input[CONF_MEDIA_PLAYER]
+            await self.async_set_unique_id(player)
+            self._abort_if_unique_id_configured()
+            state = self.hass.states.get(player)
+            title = state.name if state else player
+            return self.async_create_entry(
+                title=title, data={CONF_MEDIA_PLAYER: player}, options=dict(DEFAULT_OPTIONS)
+            )
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_PRESET, default=options[0]["value"]): selector.SelectSelector(
-                        selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)
+                    vol.Required(CONF_MEDIA_PLAYER): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="media_player")
                     )
                 }
             ),
-        )
-
-    async def async_step_station(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            errors = _validate(user_input)
-            if not errors:
-                name = user_input.pop(CONF_NAME)
-                return self.async_create_entry(title=name, data={}, options=user_input)
-            self._defaults = user_input
-        return self.async_show_form(
-            step_id="station", data_schema=_station_schema(self._defaults, with_name=True), errors=errors
         )
 
     @staticmethod
@@ -129,10 +97,11 @@ class RadioAdDetectorOptionsFlow(OptionsFlowWithReload):
         errors: dict[str, str] = {}
         values = dict(self.config_entry.options)
         if user_input is not None:
-            errors = _validate(user_input)
-            if not errors:
+            try:
+                parse_slots(user_input[CONF_AD_SLOTS])
+            except ValueError:
+                errors[CONF_AD_SLOTS] = "invalid_slots"
+            else:
                 return self.async_create_entry(data=user_input)
             values = user_input
-        return self.async_show_form(
-            step_id="init", data_schema=_station_schema(values, with_name=False), errors=errors
-        )
+        return self.async_show_form(step_id="init", data_schema=_options_schema(values), errors=errors)

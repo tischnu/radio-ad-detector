@@ -2,60 +2,54 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a radio station",
-        "description": "Pick a station with built-in settings, or another stream. Jingles from every station in the library are recognised on any stream.",
-        "data": { "preset": "Station" }
-      },
-      "station": {
-        "title": "Station settings",
+        "title": "Add a speaker",
+        "description": "Pick the speaker you listen to the radio on (for grouped speakers, any member of the group). Ad breaks are detected on whatever radio stream it plays; no stream URL needed.",
         "data": {
-          "name": "Name",
-          "stream_url": "Stream URL",
-          "media_player": "Only listen while this player plays",
-          "ad_slots": "Ad slots (minutes of the hour)",
-          "max_ad_minutes": "Maximum ad break length",
-          "confidence": "Detection confidence"
-        },
-        "data_description": {
-          "stream_url": "The station's audio stream (MP3/AAC/HLS). ffmpeg reads it only while listening.",
-          "media_player": "Optional. Leave empty to listen in every slot.",
-          "ad_slots": "Up to 3 ranges where ad breaks start, e.g. \"49-56\" or \"20-23, 49-56\". Ends are inclusive.",
-          "max_ad_minutes": "The ad sensor turns off after this time if no outro jingle is heard.",
-          "confidence": "Minimum jingle match score. Real jingles score 90-99 %, other audio stays below 60 %. Lower it if jingles are missed, raise it on false alarms."
+          "media_player": "Speaker"
         }
       }
     },
-    "error": {
-      "invalid_slots": "Use 1 to 3 minute ranges between 0 and 59, e.g. \"49-56\" or \"20-23, 49-56\"."
+    "abort": {
+      "already_configured": "This speaker is already set up."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Station settings",
+        "title": "Ad detection settings",
         "data": {
-          "stream_url": "Stream URL",
-          "media_player": "Only listen while this player plays",
           "ad_slots": "Ad slots (minutes of the hour)",
           "max_ad_minutes": "Maximum ad break length",
-          "confidence": "Detection confidence"
+          "confidence": "Detection confidence",
+          "fallback_stream_url": "Fallback stream URL"
         },
         "data_description": {
-          "stream_url": "The station's audio stream (MP3/AAC/HLS). ffmpeg reads it only while listening.",
-          "media_player": "Optional. Leave empty to listen in every slot.",
-          "ad_slots": "Up to 3 ranges where ad breaks start, e.g. \"49-56\" or \"20-23, 49-56\". Ends are inclusive.",
+          "ad_slots": "Up to 3 ranges where ad breaks start, e.g. \"46-56\" or \"20-23, 46-56\". Ends are inclusive. Listening happens only inside these slots while the speaker plays radio.",
           "max_ad_minutes": "The ad sensor turns off after this time if no outro jingle is heard.",
-          "confidence": "Minimum jingle match score. Real jingles score 90-99 %, other audio stays below 60 %. Lower it if jingles are missed, raise it on false alarms."
+          "confidence": "Minimum jingle match score. Real jingles score 90-99 %, other audio stays below 60 %. Lower it if jingles are missed, raise it on false alarms.",
+          "fallback_stream_url": "Optional. Used only when the speaker plays live radio without exposing a stream URL (e.g. some app-provided stations)."
         }
       }
     },
     "error": {
-      "invalid_slots": "Use 1 to 3 minute ranges between 0 and 59, e.g. \"49-56\" or \"20-23, 49-56\"."
+      "invalid_slots": "Use 1 to 3 minute ranges between 0 and 59, e.g. \"46-56\" or \"20-23, 46-56\"."
     }
   },
   "entity": {
-    "binary_sensor": { "ad_playing": { "name": "Ad playing" } },
-    "sensor": { "last_jingle": { "name": "Last jingle" } },
-    "switch": { "detection": { "name": "Detection" } }
+    "binary_sensor": {
+      "ad_playing": {
+        "name": "Ad playing"
+      }
+    },
+    "sensor": {
+      "last_jingle": {
+        "name": "Last ad jingle"
+      }
+    },
+    "switch": {
+      "detection": {
+        "name": "Ad detection"
+      }
+    }
   }
 }

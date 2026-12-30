@@ -1,21 +1,21 @@
-"""Constants for Radio Ad Detector."""
+"""Constants and small pure helpers for Radio Ad Detector."""
+
+from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DOMAIN = "radio_ad_detector"
 
 FINGERPRINT_DIR = Path(__file__).parent / "fingerprints"
-PRESETS_FILE = Path(__file__).parent / "presets.json"
 
-CONF_PRESET = "preset"
-CONF_STREAM_URL = "stream_url"
 CONF_MEDIA_PLAYER = "media_player"
+CONF_FALLBACK_URL = "fallback_stream_url"
 CONF_AD_SLOTS = "ad_slots"
 CONF_MAX_AD_MINUTES = "max_ad_minutes"
 CONF_CONFIDENCE = "confidence"
 
-PRESET_CUSTOM = "custom"
-DEFAULT_AD_SLOTS = "49-56"
+DEFAULT_AD_SLOTS = "46-56"
 DEFAULT_MAX_AD_MINUTES = 4.0
 DEFAULT_CONFIDENCE = 75
 MAX_SLOTS = 3
@@ -24,7 +24,7 @@ PLAYING_STATES = ("playing", "buffering")
 
 
 def parse_slots(text: str) -> list[tuple[int, int]]:
-    """Parse "49-56, 20-23" into minute ranges (inclusive, may wrap past :59)."""
+    """Parse "46-56, 20-23" into minute ranges (inclusive, may wrap past :59)."""
     slots = []
     for part in filter(None, (p.strip() for p in text.split(","))):
         start, sep, end = part.partition("-")
@@ -42,3 +42,28 @@ def minute_in_slots(minute: int, slots: list[tuple[int, int]]) -> bool:
         first <= minute <= last if first <= last else (minute >= first or minute <= last)
         for first, last in slots
     )
+
+
+def stream_url_from_content(content_id: str | None) -> str | None:
+    """Playable stream URL inside a player's media_content_id, if there is one.
+
+    Handles plain URLs and wrapped ones such as Sonos'
+    ``x-rincon-mp3radio://https://host/stream.mp3?token=...``.
+    """
+    if not content_id:
+        return None
+    for scheme in ("https://", "http://"):
+        index = content_id.find(scheme)
+        if index != -1:
+            return content_id[index:]
+    if content_id.startswith("x-rincon-mp3radio://"):
+        return "http://" + content_id.removeprefix("x-rincon-mp3radio://")
+    return None
+
+
+def public_url(url: str | None) -> str | None:
+    """URL without query string (tokens), for attributes and logs."""
+    if not url:
+        return None
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}{parts.path}"

@@ -2,60 +2,54 @@
   "config": {
     "step": {
       "user": {
-        "title": "Radiosender hinzufügen",
-        "description": "Wähle einen Sender mit fertigen Einstellungen oder einen anderen Stream. Jingles aller Sender der Bibliothek werden auf jedem Stream erkannt.",
-        "data": { "preset": "Sender" }
-      },
-      "station": {
-        "title": "Sendereinstellungen",
+        "title": "Lautsprecher hinzuf?gen",
+        "description": "W?hle den Lautsprecher, auf dem du Radio h?rst (bei gruppierten Lautsprechern ein beliebiges Gruppenmitglied). Werbebl?cke werden auf dem Radiostream erkannt, den er gerade spielt; keine Stream-URL n?tig.",
         "data": {
-          "name": "Name",
-          "stream_url": "Stream-URL",
-          "media_player": "Nur zuhören, während dieser Player spielt",
-          "ad_slots": "Werbe-Slots (Minuten der Stunde)",
-          "max_ad_minutes": "Maximale Länge des Werbeblocks",
-          "confidence": "Erkennungssicherheit"
-        },
-        "data_description": {
-          "stream_url": "Audiostream des Senders (MP3/AAC/HLS). ffmpeg liest ihn nur, während zugehört wird.",
-          "media_player": "Optional. Leer lassen, um in jedem Slot zuzuhören.",
-          "ad_slots": "Bis zu 3 Bereiche, in denen Werbeblöcke beginnen, z. B. \"49-56\" oder \"20-23, 49-56\". Enden inklusive.",
-          "max_ad_minutes": "Der Werbe-Sensor geht nach dieser Zeit aus, wenn kein Outro-Jingle erkannt wird.",
-          "confidence": "Mindest-Übereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erhöhen bei Fehlalarmen."
+          "media_player": "Lautsprecher"
         }
       }
     },
-    "error": {
-      "invalid_slots": "1 bis 3 Minutenbereiche zwischen 0 und 59 angeben, z. B. \"49-56\" oder \"20-23, 49-56\"."
+    "abort": {
+      "already_configured": "Dieser Lautsprecher ist bereits eingerichtet."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Sendereinstellungen",
+        "title": "Einstellungen der Werbeerkennung",
         "data": {
-          "stream_url": "Stream-URL",
-          "media_player": "Nur zuhören, während dieser Player spielt",
           "ad_slots": "Werbe-Slots (Minuten der Stunde)",
-          "max_ad_minutes": "Maximale Länge des Werbeblocks",
-          "confidence": "Erkennungssicherheit"
+          "max_ad_minutes": "Maximale L?nge des Werbeblocks",
+          "confidence": "Erkennungssicherheit",
+          "fallback_stream_url": "Ersatz-Stream-URL"
         },
         "data_description": {
-          "stream_url": "Audiostream des Senders (MP3/AAC/HLS). ffmpeg liest ihn nur, während zugehört wird.",
-          "media_player": "Optional. Leer lassen, um in jedem Slot zuzuhören.",
-          "ad_slots": "Bis zu 3 Bereiche, in denen Werbeblöcke beginnen, z. B. \"49-56\" oder \"20-23, 49-56\". Enden inklusive.",
+          "ad_slots": "Bis zu 3 Bereiche, in denen Werbebl?cke beginnen, z. B. \"46-56\" oder \"20-23, 46-56\". Enden inklusive. Zugeh?rt wird nur in diesen Slots, w?hrend der Lautsprecher Radio spielt.",
           "max_ad_minutes": "Der Werbe-Sensor geht nach dieser Zeit aus, wenn kein Outro-Jingle erkannt wird.",
-          "confidence": "Mindest-Übereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erhöhen bei Fehlalarmen."
+          "confidence": "Mindest-?bereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erh?hen bei Fehlalarmen.",
+          "fallback_stream_url": "Optional. Wird nur genutzt, wenn der Lautsprecher Live-Radio ohne sichtbare Stream-URL spielt (z. B. manche App-Sender)."
         }
       }
     },
     "error": {
-      "invalid_slots": "1 bis 3 Minutenbereiche zwischen 0 und 59 angeben, z. B. \"49-56\" oder \"20-23, 49-56\"."
+      "invalid_slots": "1 bis 3 Minutenbereiche zwischen 0 und 59 angeben, z. B. \"46-56\" oder \"20-23, 46-56\"."
     }
   },
   "entity": {
-    "binary_sensor": { "ad_playing": { "name": "Werbung läuft" } },
-    "sensor": { "last_jingle": { "name": "Letzter Jingle" } },
-    "switch": { "detection": { "name": "Erkennung" } }
+    "binary_sensor": {
+      "ad_playing": {
+        "name": "Werbung l?uft"
+      }
+    },
+    "sensor": {
+      "last_jingle": {
+        "name": "Letzter Werbe-Jingle"
+      }
+    },
+    "switch": {
+      "detection": {
+        "name": "Werbeerkennung"
+      }
+    }
   }
 }
