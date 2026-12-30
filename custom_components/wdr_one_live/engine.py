@@ -60,6 +60,21 @@ def match_last_window(pcm_tail, template):
     return float((w * t).sum(axis=1).mean())
 
 
+def score_stream(stream_feats, template):
+    """Offline scorer: mean cosine similarity for every full-template
+    alignment ending at frame i (used by the validation workflow)."""
+    n = stream_feats.shape[0]
+    L = template.shape[0]
+    if n < L:
+        return np.zeros(0, dtype=np.float32)
+    t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
+    s = stream_feats / (np.linalg.norm(stream_feats, axis=1, keepdims=True) + 1e-6)
+    out = np.zeros(n - L + 1, dtype=np.float32)
+    for k in range(L):
+        out += (s[k: k + n - L + 1] * t[k]).sum(axis=1)
+    return out / L
+
+
 def read_icy(url, timeout=6.0):
     """One poll: open the stream, read the first ICY metadata block, return
     the current StreamTitle. The origin stream updates in real time."""
