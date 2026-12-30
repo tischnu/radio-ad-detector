@@ -4,16 +4,14 @@ from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
 from .coordinator import OneLiveCoordinator
-from .sensor import _Base
+from .entity_base import _Base
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback) -> None:
-    coord: OneLiveCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coord: OneLiveCoordinator = hass.data["wdr_one_live"][entry.entry_id]
     async_add_entities([
         OneLiveMarkerSensor(coord, entry),
         OneLiveJingleSensor(coord, entry),
@@ -50,6 +48,4 @@ class OneLiveJingleSensor(_Base, BinarySensorEntity):
     @property
     def extra_state_attributes(self):
         d = self._coord.data
-        return {"last_match": d.jingle_last_match,
-                "score": d.jingle_last_score,
-                "latency_s": d.jingle_latency_s}
+        return {"last_match": d.jingle_last_match, "score": d.jingle_last_score}

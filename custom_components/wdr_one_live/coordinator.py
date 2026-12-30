@@ -52,6 +52,7 @@ class OneLiveCoordinator:
         self.entry = entry
         self.cfg = {**entry.data, **entry.options}
         self.data = OneLiveData()
+        self._listeners: set = set()
         self._tasks: list[asyncio.Task] = []
         self._proc: subprocess.Popen | None = None
         self._pcm_lock = threading.Lock()
@@ -62,6 +63,23 @@ class OneLiveCoordinator:
         self._last_match_monotonic = 0.0
         self._c_running = False
         self._b_running = False
+
+    # ---------- listener plumbing (entities subscribe on add) ----------
+
+    def async_add_listener(self, update_callback, context=None):
+        self._listeners.add(update_callback)
+
+        def remove_listener():
+            self._listeners.discard(update_callback)
+
+        return remove_listener
+
+    def _notify(self):
+        for cb in list(self._listeners):
+            try:
+                cb()
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("listener notify failed")
 
     # ---------- lifecycle ----------
 
@@ -99,6 +117,7 @@ class OneLiveCoordinator:
                 active = self._gated()
                 if active != self.data.gate_active:
                     self.data.gate_active = active
+                    self._notify()
                     _LOGGER.info("1LIVE gate %s", "ON" if active else "OFF")
                 self._c_running = active
                 if active and self._proc is None:
@@ -128,6 +147,7 @@ class OneLiveCoordinator:
                     self.data.marker_last_on = time.time()
                 elif not marker:
                     self.data.marker_last_on = None
+                self._notify()
             except Exception:  # noqa: BLE001
                 _LOGGER.warning("ICY poll failed", exc_info=True)
             await asyncio.sleep(poll)
@@ -190,6 +210,7 @@ class OneLiveCoordinator:
                     self.data.jingle_on = True
                     self.data.jingle_last_match = time.time()
                     self.data.jingle_last_score = score
+                    self._notify()
                     _LOGGER.info("1LIVE jingle matched, score %.3f", score)
                     asyncio.create_task(self._pulse_off())
             await asyncio.sleep(0.25)
@@ -197,3 +218,4 @@ class OneLiveCoordinator:
     async def _pulse_off(self):
         await asyncio.sleep(PULSE_SECONDS)
         self.data.jingle_on = False
+        self._notify()
