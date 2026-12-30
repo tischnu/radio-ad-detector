@@ -1,2 +1,0 @@
-capture start: 2026-12-30 10:55:16 CET
-relay host: f131.rndfnk.com

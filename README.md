@@ -18,10 +18,13 @@ Two detectors run side by side (they compete; keep whichever wins):
   sufficient.
 - **B — `binary_sensor.1live_jingle`**: taps the same stream's audio through
   ffmpeg (bundled with HA), matches it against the packaged jingle template and
-  fires on a match. The template is the 3-s jingle intro, re-anchored on the
-  2026-12-30 morning capture after the evening and morning blocks turned out
-  to share the intro rather than the full stinger. Validation: 0.982 on the
-  2026-12-29 block, 1.000 self on the 2026-12-30 block, ≤0.31 on music.
+  fires on a match. One template only — the jingle does not rotate (verified by
+  cross-matching the 12-29 evening, 12-30 morning and 12-30 13:52 copies).
+  Matcher detail that matters: the template's self-peak is exactly ONE
+  0.125-s alignment wide, so the matcher tests **every** alignment as its end
+  frame arrives (a newest-frame-only rule with the 0.5-s chunk stride missed
+  two consecutive live blocks). Threshold 0.55: clean copies score 0.87–1.0,
+  a voiced-over copy measured 0.651, music stays ≤0.36.
 
 Also exposed: `sensor.1live_origin_title` (live origin ICY title).
 
@@ -97,12 +100,16 @@ so no expiring token is stored anywhere.
 
 ## Adding a new jingle variant
 
-WDR retools/rotates its jingles; the library format supports multiple
-templates. Workflow (scripts in `debug/`): capture ~8 min covering the window
-(dual stream), locate the block via the silence-gap pattern, anchor a 3-s
-template on the jingle intro, validate cross-day (event ≥0.9, music ≤0.35),
-append to `jingle_template.json`. The auto-anchor search lives in
-`debug/wdr_auto_anchor.py` / `wdr_reanchor_v2.py`.
+The entry jingle does not rotate (cross-checked across four blocks); a second
+template is only justified if a capture's jingle scores **below 0.55** against
+the shipped one. Workflow (scripts in `debug/`): capture ~8 min covering the
+window (`debug/capture_round.sh`), locate the block via the silence-gap
+pattern, anchor a 3-s template on the jingle intro — then **cross-match the
+candidate against every known jingle copy** in `debug/captures/` (their
+`.jingle.json` sidecars carry the positions). A candidate that scores <0.7
+against a known copy is NOT the jingle — the 2026-12-30 11:52 block's ad sting
+at 11:52:53 scored 0.16 and was briefly shipped as "v3" before being dropped.
+Commit the recording with its sidecar so the next analysis starts from data.
 
 ## Notes
 

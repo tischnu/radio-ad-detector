@@ -51,8 +51,10 @@ _t_list, _refr = load_templates()
 template, threshold = _t_list[0]
 L = template.shape[0]
 
-for name in ("origin", "relay"):
-    path = f"{BASE}/debug/{name}.mp3"
+paths = [(sys.argv[2], "capture")] if len(sys.argv) > 2 else \
+    [(f"{BASE}/debug/{name}.mp3", name) for name in ("origin", "relay")]
+
+for path, name in paths:
     if not os.path.exists(path) or os.path.getsize(path) < 10000:
         print(f"\n===== {name}: missing — skipped =====")
         continue

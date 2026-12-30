@@ -1,0 +1,15 @@
+{
+  "recording": "20261229-1052-jingle-extract.wav",
+  "stream": "extract",
+  "capture_start": "2026-12-29T10:52:38+01:00",
+  "duration_s": 192.0,
+  "jingle": {
+    "detected": true,
+    "offset_s": 0.0,
+    "wall": "10:52:38",
+    "template": "v1 full-stinger source (retired as template, kept as reference audio)",
+    "note": "16-s extract from the 10-52 minute file at 38.2 s"
+  },
+  "analyzed_at": "2026-12-30T14:20:00+01:00",
+  "method": "engine.score_stream full-grid max over 0.125-s alignments (v2 template, threshold 0.55)"
+}

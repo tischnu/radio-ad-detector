@@ -1,0 +1,24 @@
+{
+  "recording": "20261229-1052-relay.mp3",
+  "stream": "relay",
+  "capture_start": "2026-12-29T10:52:25+01:00",
+  "duration_s": 115.1,
+  "jingle": {
+    "detected": true,
+    "offset_s": 13.125,
+    "wall": "10:52:38",
+    "score": 0.975,
+    "template": "jingle-intro (v2, 23 frames = 2.875 s, thr 0.55)",
+    "note": "Tim-tagged onset 10:52:38.2; trimmed from the full 10:39-11:02 dual capture (originals untracked)"
+  },
+  "analyzed_at": "2026-12-30T14:20:00+01:00",
+  "method": "engine.score_stream full-grid max over 0.125-s alignments (v2 template, threshold 0.55)",
+  "silence_gaps_wall": [
+    "10:52:43",
+    "10:53:03",
+    "10:53:22",
+    "10:53:41",
+    "10:53:45",
+    "10:54:04"
+  ]
+}
