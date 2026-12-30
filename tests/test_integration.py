@@ -123,6 +123,12 @@ async def test_keeps_stream_during_ad_and_ends_on_outro_or_timeout(hass: HomeAss
     await hass.async_block_till_done()
     assert hass.states.get(AD).state == "on"
     assert hass.states.get("sensor.kitchen_last_ad_jingle").attributes["jingle"] == "t-intro"
+    conf = hass.states.get("sensor.kitchen_last_jingle_confidence")
+    assert float(conf.state) == 0.95
+    assert conf.attributes["jingle"] == "t-intro"
+    assert conf.attributes["role"] == "intro"
+    assert conf.attributes["threshold"] == 0.75
+    assert conf.attributes["at"] is not None
 
     # An automation swaps the speaker to a playlist: keep listening for the outro.
     _play(hass, "x-sonos-spotify:spotify:playlist:1", media_duration=200)
@@ -133,6 +139,7 @@ async def test_keeps_stream_during_ad_and_ends_on_outro_or_timeout(hass: HomeAss
     await hass.async_block_till_done()
     assert hass.states.get(AD).state == "off"
     assert hass.states.get(AD).attributes["last_end_reason"] == "outro"
+    assert float(hass.states.get("sensor.kitchen_last_jingle_confidence").state) == 0.9
     assert not runner.listening  # speaker plays the playlist now
 
     _play(hass, SONOS_ID)
