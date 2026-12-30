@@ -1,9 +1,2 @@
-capture start: 2026-12-30 07:48:20 CET
-relay host: f121.rndfnk.com
-capture end: 2026-12-30 07:55:46 CET
-total 14088
-drwxrwxr-x 2 tim tim    4096 Dec 30 07:48 .
-drwxrwxr-x 5 tim tim    4096 Dec 30 07:48 ..
--rw-rw-r-- 1 tim tim     104 Dec 30 07:55 capture-meta.txt
--rw-rw-r-- 1 tim tim 7200783 Dec 30 07:55 origin.mp3
--rw-rw-r-- 1 tim tim 7200783 Dec 30 07:55 relay.mp3
+capture start: 2026-12-30 10:48:55 CET
+no relay url

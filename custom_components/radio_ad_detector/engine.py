@@ -88,21 +88,22 @@ def score_stream(stream_feats, template):
     return out / L
 
 
-def read_icy(url, timeout=6.0):
-    """One poll: open the stream, read the first ICY metadata block, return
-    the current StreamTitle. The origin stream updates in real time."""
+def read_icy(url, timeout=6.0, max_blocks=12):
+    """One poll: open the stream and read ICY metadata blocks until a
+    non-empty one yields a StreamTitle. Icecast pads empty metadata blocks,
+    so the first block after connect is often empty — scan a few."""
     req = urllib.request.Request(
         url, headers={"Icy-MetaData": "1", "User-Agent": "ha-wdr-one-live/0.1"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         metaint = int(resp.headers.get("icy-metaint", "0") or 0)
         if not metaint:
             return None
-        resp.read(metaint)
-        n = resp.read(1)[0] * 16
-        if not n:
-            return None
-        meta = resp.read(n).decode("utf-8", "replace")
-    for part in meta.split(";"):
-        if part.startswith("StreamTitle="):
-            return part[len("StreamTitle="):].strip("'")
+        for _ in range(max_blocks):
+            resp.read(metaint)
+            n = resp.read(1)[0] * 16
+            if n:
+                meta = resp.read(n).decode("utf-8", "replace")
+                for part in meta.split(";"):
+                    if part.startswith("StreamTitle="):
+                        return part[len("StreamTitle="):].strip("'")
     return None
