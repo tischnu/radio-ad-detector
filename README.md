@@ -90,3 +90,9 @@ how to add a station are in [`jingles/`](jingles) and
   same reason, the speaker may still play the last second of an ad after the
   sensor turns off.
 - Development: see [AGENTS.md](AGENTS.md).
+
+## License
+
+Code and fingerprints: [Apache-2.0](LICENSE), copyright 2026 tischnu. The audio
+excerpts in `jingles/` are third-party broadcast recordings and are not covered
+by this license (see [NOTICE](NOTICE)).
