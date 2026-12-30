@@ -1,4 +1,4 @@
-"""Per-station runtime: decides when to listen, runs ffmpeg, keeps the ad state."""
+"""Per-speaker runtime: follows what the speaker plays, runs ffmpeg, keeps the ad state."""
 
 from __future__ import annotations
 
@@ -24,15 +24,17 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_AD_SLOTS,
     CONF_CONFIDENCE,
+    CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
-    CONF_STREAM_URL,
     DEFAULT_AD_SLOTS,
     DEFAULT_CONFIDENCE,
     DEFAULT_MAX_AD_MINUTES,
     PLAYING_STATES,
     minute_in_slots,
     parse_slots,
+    public_url,
+    stream_url_from_content,
 )
 from .engine import ROLE_INTRO, ROLE_OUTRO, SAMPLE_RATE, Hit, Jingle, StreamMatcher
 
@@ -44,7 +46,7 @@ HIT_DEBOUNCE_SECONDS = 10
 
 
 class StationRunner:
-    """One radio stream: listen only when needed, flip the ad state on jingles."""
+    """Listens to whatever radio stream the speaker plays, only when it matters."""
 
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, jingles: list[Jingle], ffmpeg: str
@@ -54,8 +56,8 @@ class StationRunner:
         self._jingles = jingles
         self._ffmpeg = ffmpeg
         options = entry.options
-        self.stream_url: str = options[CONF_STREAM_URL]
-        self.media_player: str | None = options.get(CONF_MEDIA_PLAYER) or None
+        self.media_player: str | None = entry.data.get(CONF_MEDIA_PLAYER)
+        self.fallback_url: str | None = options.get(CONF_FALLBACK_URL) or None
         self.slots = parse_slots(options.get(CONF_AD_SLOTS, DEFAULT_AD_SLOTS))
         self.max_ad_seconds = float(options.get(CONF_MAX_AD_MINUTES, DEFAULT_MAX_AD_MINUTES)) * 60
         self.confidence = float(options.get(CONF_CONFIDENCE, DEFAULT_CONFIDENCE)) / 100
@@ -68,6 +70,7 @@ class StationRunner:
         self.last_jingle: dict[str, Any] | None = None
         self.last_jingle_at: datetime | None = None
 
+        self._url: str | None = None  # stream being listened to
         self._task: asyncio.Task | None = None
         self._timeout_unsub: CALLBACK_TYPE | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -77,6 +80,10 @@ class StationRunner:
     @property
     def listening(self) -> bool:
         return self._task is not None
+
+    @property
+    def stream(self) -> str | None:
+        return public_url(self._url)
 
     @callback
     def add_listener(self, update: Callable[[], None]) -> CALLBACK_TYPE:
@@ -90,10 +97,10 @@ class StationRunner:
 
     @callback
     def async_start(self) -> None:
-        self._unsubs.append(async_track_time_change(self.hass, self._on_tick, second=0))
+        self._unsubs.append(async_track_time_change(self.hass, self._on_change, second=0))
         if self.media_player:
             self._unsubs.append(
-                async_track_state_change_event(self.hass, [self.media_player], self._on_player)
+                async_track_state_change_event(self.hass, [self.media_player], self._on_change)
             )
         self._evaluate()
 
@@ -113,56 +120,62 @@ class StationRunner:
         self._evaluate()
         self._notify()
 
-    # ---- gating -----------------------------------------------------------
+    # ---- what to listen to ----------------------------------------------------
 
     @callback
-    def _on_tick(self, _now: datetime) -> None:
+    def _on_change(self, _event: Event | datetime) -> None:
         self._evaluate()
 
-    @callback
-    def _on_player(self, _event: Event) -> None:
-        self._evaluate()
-
-    def _player_playing(self) -> bool:
+    def _speaker_stream(self) -> str | None:
+        """The live stream the speaker plays now, or None (paused, track, no URL)."""
         if not self.media_player:
-            return True
+            return self.fallback_url
         state = self.hass.states.get(self.media_player)
-        return state is not None and state.state in PLAYING_STATES
+        if state is None or state.state not in PLAYING_STATES:
+            return None
+        if state.attributes.get("media_duration"):
+            return None  # a track with a length (Spotify, files), not live radio
+        return stream_url_from_content(state.attributes.get("media_content_id")) or self.fallback_url
 
     @callback
     def _evaluate(self) -> None:
-        """Listen while an ad runs (to hear the outro) or inside a slot while the player plays."""
-        wanted = self.enabled and (
-            self.ad_playing
-            or (minute_in_slots(dt_util.now().minute, self.slots) and self._player_playing())
-        )
-        if wanted and self._task is None:
+        if not self.enabled:
+            url = None
+        elif self.ad_playing and self._task is not None:
+            # Keep the stream until the ad ends, even if an automation switched the speaker away.
+            url = self._url
+        elif minute_in_slots(dt_util.now().minute, self.slots):
+            url = self._speaker_stream()
+        else:
+            url = None
+        if url == self._url and (url is None) == (self._task is None):
+            return
+        self._stop_listening()
+        self._url = url
+        if url:
             self._task = self.entry.async_create_background_task(
-                self.hass, self._listen(), f"radio_ad_detector {self.entry.title}"
+                self.hass, self._listen(url), f"radio_ad_detector {self.entry.title}"
             )
-            _LOGGER.debug("%s: listening", self.entry.title)
-            self._notify()
-        elif not wanted and self._task is not None:
-            self._stop_listening()
-            _LOGGER.debug("%s: stopped listening", self.entry.title)
-            self._notify()
+            _LOGGER.debug("%s: listening to %s", self.entry.title, public_url(url))
+        else:
+            _LOGGER.debug("%s: not listening", self.entry.title)
+        self._notify()
 
     def _stop_listening(self) -> None:
         if self._task is not None:
             self._task.cancel()
             self._task = None
 
-    # ---- audio --------------------------------------------------------------
+    # ---- audio ---------------------------------------------------------------
 
-    async def _listen(self) -> None:
+    async def _listen(self, url: str) -> None:
         matcher = StreamMatcher(self._jingles, self.confidence)
         while True:
             matcher.reset()
             try:
                 proc = await asyncio.create_subprocess_exec(
                     self._ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error",
-                    "-i", self.stream_url, "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE),
-                    "-f", "s16le", "-",
+                    "-i", url, "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-",
                     stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.DEVNULL,
@@ -185,10 +198,13 @@ class StationRunner:
                 with contextlib.suppress(Exception):
                     await asyncio.wait_for(proc.wait(), 5)
             _LOGGER.warning(
-                "%s: stream ended (ffmpeg exit %s), retrying in %s s",
-                self.entry.title, proc.returncode, RETRY_SECONDS,
+                "%s: stream %s ended (ffmpeg exit %s), retrying in %s s",
+                self.entry.title, public_url(url), proc.returncode, RETRY_SECONDS,
             )
             await asyncio.sleep(RETRY_SECONDS)
+            if not self.ad_playing:  # pick up a fresh token or a new station
+                url = self._speaker_stream() or url
+                self._url = url
 
     @callback
     def _on_hit(self, hit: Hit) -> None:
@@ -209,7 +225,7 @@ class StationRunner:
             self._end_ad("outro")
         self._notify()
 
-    # ---- ad state -------------------------------------------------------
+    # ---- ad state -------------------------------------------------------------
 
     @callback
     def _on_timeout(self, _now: datetime) -> None:

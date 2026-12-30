@@ -27,7 +27,9 @@ class AdPlayingSensor(StationEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         runner = self.runner
         return {
+            "media_player": runner.media_player,
             "listening": runner.listening,
+            "stream": runner.stream,
             "started": runner.ad_started.isoformat() if runner.ad_playing and runner.ad_started else None,
             "trigger": runner.ad_trigger if runner.ad_playing else None,
             "last_end_reason": runner.ad_end_reason,

@@ -11,8 +11,11 @@ ffmpeg (`ffmpeg` on PATH, or `pip install imageio-ffmpeg`).
 ## 1. Ask the user
 
 - Station name and a short `family` id (e.g. `wdr-1live`).
-- Stream URL. Prefer the station's own (origin) stream over aggregator
-  relays; radio-browser.info or the station website list it.
+- Stream URL to record from. Easiest: the URL in the speaker's
+  `media_content_id` attribute while it plays the station (drop a
+  `x-rincon-mp3radio://` prefix). Relay URLs with tokens expire, so for
+  scheduled recordings prefer the station's own (origin) stream;
+  radio-browser.info or the station website list it.
 - When ad breaks usually start (minutes past the hour), e.g. "around :52".
 - Whether the station plays an outro jingle when the ads end.
 
@@ -105,12 +108,10 @@ default confidence.
 
 ## 7. Ship
 
-- Add the station to `custom_components/radio_ad_detector/presets.json`
-  (name, stream URL, ad slots, e.g. `"49-56"`).
-- Add a row to the station table in `README.md`.
+- Add a row to the station table in `README.md` (with the typical ad slots).
 - Bump `version` in `manifest.json`.
 - Commit the fingerprints, `jingles/<family>/` (wav, trimmed captures,
-  `labels.json`) and the preset. Delete `jingles/<family>/raw/`.
+  `labels.json`). Delete `jingles/<family>/raw/`.
 
 ## Lessons from 1LIVE
 
