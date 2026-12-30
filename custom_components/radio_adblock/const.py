@@ -1,6 +1,6 @@
 """Constants for the WDR 1LIVE ad detector."""
 
-DOMAIN = "wdr_one_live"
+DOMAIN = "radio_adblock"
 
 CONF_STREAM_URL = "stream_url"
 CONF_REF_PLAYER = "ref_player"

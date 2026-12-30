@@ -1,21 +1,25 @@
-# WDR 1LIVE Ad Detector
+# Adblock for Radio Streams
 
-Private Home Assistant custom integration. Repo: `tischnu/wdr-one-live-detector`.
+You pay the Rundfunkbeitrag — €18.36 a month, whether you listen or not, whether
+you are even home or not. In return, the public broadcasters fund investigative
+journalism, radio plays, and hourly ad breaks — some of which advertise the
+Rundfunkbeitrag itself.
 
-Detects the hourly WDR 1LIVE ad block in the kitchen in real time and hands
-the decision to a plain Home Assistant automation. Two independent detectors
-run side by side (they compete; keep whichever wins):
+This Home Assistant integration skips those breaks on your Sonos. Consider it
+the receipt.
+
+Two detectors run side by side (they compete; keep whichever wins):
 
 - **C — `binary_sensor.1live_marker`**: polls the WDR **origin** stream's ICY
   metadata every ~5 s. Real-time `*** ` marker. Note: WDR does not mark every
   ad block (verified 2026-12-29 18:53 block went unmarked), so C alone is not
   sufficient.
 - **B — `binary_sensor.1live_jingle`**: taps the same stream's audio through
-  ffmpeg (bundled with HA), fingerprints it (band-energy template of the entry
-  jingle, 2026-12-29 recording) and fires on a match (threshold 0.60, 60 s
-  refractory). Offline validation over a full recorded hour: match score
-  0.77–0.94 at the jingle vs ≤0.34 anywhere else, on both the origin and the
-  radio.net relay audio.
+  ffmpeg (bundled with HA), matches it against the packaged jingle template and
+  fires on a match. The template is the 3-s jingle intro, re-anchored on the
+  2026-12-30 morning capture after the evening and morning blocks turned out
+  to share the intro rather than the full stinger. Validation: 0.982 on the
+  2026-12-29 block, 1.000 self on the 2026-12-30 block, ≤0.31 on music.
 
 Also exposed: `sensor.1live_origin_title` (live origin ICY title).
 
@@ -28,15 +32,6 @@ entity for other automations. The marker detector additionally requires 2
 marker hits out of the last 3 polls — WDR's load-balanced icecast backends
 disagree by seconds, and single-poll reads can flap between titles.
 
-## Jingle library
-
-WDR rotates entry jingles: the 2026-12-29 evening variant and the 2026-12-30
-morning variant share almost nothing (cross-match 0.45/0.26). The packaged
-`jingle_template.json` is therefore a **library** — the matcher fires when any
-template clears its threshold (all at 0.60). Adding a variant: capture the
-block, run the auto-anchor search (debug/wdr_auto_anchor.py), append a
-template entry. `binary_sensor.1live_jingle` exposes which template hit.
-
 ## Resource use
 
 Both detectors are gated to **reference player playing 1LIVE inside the
@@ -46,12 +41,12 @@ poll (one ~16 kB connection per poll).
 
 ## Install (Marketplace, the HACS successor)
 
-1. Repository is on GitHub: `tischnu/wdr-one-live-detector` (private).
-2. HA → Settings → Marketplace → ⋮ → Custom repositories → add
-   `https://github.com/tischnu/wdr-one-live-detector`, category *Integration*
-   (sign in with GitHub for private repos).
-3. Install "WDR 1LIVE Ad Detector", then add the integration (Settings →
-   Devices & Services). Defaults match the measured kitchen setup.
+Repository: `tischnu/adblock-for-radio-streams`.
+
+1. HA → Settings → Marketplace → ⋮ → Custom repositories → add
+   `https://github.com/tischnu/adblock-for-radio-streams`, category *Integration*.
+2. Install "Adblock for Radio Streams", then add the integration under
+   Devices & Services. Defaults match the measured kitchen setup.
 
 ## The consuming automation
 
@@ -81,12 +76,12 @@ poll (one ~16 kB connection per poll).
           sequence:
             - action: media_player.select_source
               data:
-                source: "The Sound of Iceland"
+                source: "Hause"
                 entity_id: "{{ coordinator }}"
         - conditions:
             - "{{ trigger.platform == 'time_pattern' }}"
             - "{{ is_state(ref,'playing') }}"
-            - "{{ (state_attr(ref,'media_content_id') or '') is search('spotify') }}"
+            - "{{ (state_attr(ref,'media_content_id') or '') is not search('1live') }}"
           sequence:
             - action: media_player.select_source
               data:
@@ -98,16 +93,18 @@ The restore uses the Sonos favorite "1LIVE MP3" — the same favorite the
 kitchen's IKEA remote plays; it re-resolves a fresh relay mirror every time,
 so no expiring token is stored anywhere.
 
-## Competition bookkeeping
+## Adding a new jingle variant
 
-Each detector stamps its attributes on fire (`last_on` / `last_match` +
-`score`). After a handful of real blocks, compare first-fire times and
-hit-rate per block and disable the loser via the automation triggers.
+WDR retools/rotates its jingles; the library format supports multiple
+templates. Workflow (scripts in `debug/`): capture ~8 min covering the window
+(dual stream), locate the block via the silence-gap pattern, anchor a 3-s
+template on the jingle intro, validate cross-day (event ≥0.9, music ≤0.35),
+append to `jingle_template.json`. The auto-anchor search lives in
+`debug/wdr_auto_anchor.py` / `wdr_reanchor_v2.py`.
 
 ## Notes
 
-- The jingle template ships inside the package (`jingle_template.json`,
-  4 s onset from the 2026-12-29 recording). If WDR ever changes the jingle,
-  re-record, re-run the offline matcher, replace the JSON.
+- Known limit: `mode: single` can postpone a restore by one hour if triggers
+  collide in the same tick at :57:30 — self-heals at the next restore.
 - The engine was validated offline; the first live install is its first
   in-HA run — watch the first real block together.

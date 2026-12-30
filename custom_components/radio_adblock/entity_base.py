@@ -14,7 +14,7 @@ class _Base(Entity):
         self._coord = coord
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name="WDR 1LIVE Ad Detector",
+            name="Adblock for Radio Streams",
             entry_type=DeviceEntryType.SERVICE,
             manufacturer="bios-bernhard",
         )
