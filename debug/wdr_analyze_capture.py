@@ -7,11 +7,11 @@ Usage: python3 wdr_analyze_capture.py
 """
 import json, subprocess, sys, os
 
-BASE = "/home/tim/adblock-for-radio-streams"
+BASE = "/home/tim/radio-ad-detector"
 sys.path.insert(0, "/home/tim/radio-ad-detector/custom_components/radio_ad_detector")
-from engine import load_template, band_matrix, score_stream, SR, HOP
+from engine import load_templates, band_matrix, score_stream, SR, HOP
 
-T0 = "07:48:20"          # capture-meta start (CET)
+T0 = sys.argv[1] if len(sys.argv) > 1 else "07:48:20"  # capture-meta start (CET)
 SRATE = 8000
 
 def hhmmss(sec):
@@ -47,17 +47,21 @@ def silences(path):
     return gaps
 
 jingle_pcm = None
-template, threshold, refractory = load_template()
+_t_list, _refr = load_templates()
+template, threshold = _t_list[0]
 L = template.shape[0]
 
 for name in ("origin", "relay"):
     path = f"{BASE}/debug/{name}.mp3"
+    if not os.path.exists(path) or os.path.getsize(path) < 10000:
+        print(f"\n===== {name}: missing — skipped =====")
+        continue
     pcm = decode_mp3(path)
     print(f"\n===== {name}: {len(pcm)/SRATE:.1f} s =====")
     gaps = silences(path)
     print("gaps (wall, dur):",
           [(hhmmss(t0abs + s), round(d, 2)) for s, d in gaps])
-    # ad-block location: >=2 gaps within 45 s
+    # ad-block location: >=2 gaps within 45 s (block = capture-relative offset)
     block = None
     for i, (s1, _) in enumerate(gaps):
         for s2, _ in gaps[i + 1:]:
@@ -73,10 +77,10 @@ for name in ("origin", "relay"):
     print("GLOBAL top-5 alignments (start wall, score):")
     for i in top:
         print(f"   {hhmmss(t0abs + (i - L + 1) * HOP / SRATE)}  {sc[i]:.3f}")
-    # score max in the block-entry region (first gap -15 s .. +15 s)
+    # score max in the block-entry region (first gap -15 s .. +30 s)
     if block is not None:
-        w0 = int((block - t0abs - 15) * SRATE / HOP)
-        w1 = int((block - t0abs + 15) * SRATE / HOP)
+        w0 = int((block - 15) * SRATE / HOP)
+        w1 = int((block + 30) * SRATE / HOP)
         w0, w1 = max(0, w0), min(n, w1)
         if w1 > w0:
             seg = sc[w0:w1]

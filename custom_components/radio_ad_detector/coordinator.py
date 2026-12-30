@@ -13,6 +13,7 @@ from collections import deque
 from homeassistant.core import HomeAssistant
 
 from .const import (
+    CONF_CONSTANT_TITLE_POLL,
     CONF_POLL_SECONDS,
     CONF_REF_PLAYER,
     CONF_STREAM_URL,
@@ -63,6 +64,7 @@ class RadioAdCoordinator:
         self._last_match_monotonic = 0.0
         self._c_running = False
         self._b_running = False
+        self._last_coordinator: str | None = None
         self._diag = {"gate_checks": 0, "gate_on": 0, "icy_polls": 0,
                       "icy_none": 0, "icy_err": 0, "tap_started": 0,
                       "tap_alive": False, "pcm_bytes": 0,
@@ -109,11 +111,32 @@ class RadioAdCoordinator:
         if not (self.cfg.get(CONF_WINDOW_START_MIN, 49)
                 <= minute < self.cfg.get(CONF_WINDOW_END_MIN, 55)):
             return False
-        state = self.hass.states.get(self.cfg.get(CONF_REF_PLAYER, "media_player.move_2_2"))
-        if state is None or state.state != "playing":
-            return False
-        cid = (state.attributes.get("media_content_id") or "").lower()
-        return "1live" in cid
+        return self._playing_1live() is not None
+
+    def _playing_1live(self) -> str | None:
+        """Entity id of the player carrying 1LIVE audio right now, else None.
+
+        Resolves the group coordinator from the reference player's
+        group_members (the SPEC's target). If the reference player itself is
+        unavailable (battery Move powered off while the group keeps playing),
+        fall back to the last coordinator ever seen for it."""
+        ref = self.cfg.get(CONF_REF_PLAYER, "media_player.move_2_2")
+        state = self.hass.states.get(ref)
+        members = (state.attributes.get("group_members")
+                   if state else None) or []
+        if members:
+            self._last_coordinator = members[0]
+        if state is not None and state.state == "playing":
+            target = members[0] if members else ref
+        elif self._last_coordinator:
+            target = self._last_coordinator
+        else:
+            return None
+        tstate = self.hass.states.get(target)
+        if tstate is None or tstate.state != "playing":
+            return None
+        cid = (tstate.attributes.get("media_content_id") or "").lower()
+        return target if "1live" in cid else None
 
     async def _gate_loop(self):
         while True:
@@ -152,8 +175,13 @@ class RadioAdCoordinator:
                 await asyncio.sleep(1.0)
                 continue
             try:
-                title = await self.hass.async_add_executor_job(read_icy, url)
+                # attempt counted BEFORE the await: a poll that never returns
+                # still shows up in the diagnostics instead of looking dead.
                 self._diag["icy_polls"] += 1
+                title = await asyncio.wait_for(
+                    self.hass.async_add_executor_job(read_icy, url),
+                    timeout=20.0,
+                )
                 if title is None:
                     self._diag["icy_none"] += 1
                 if title is not None:
@@ -170,9 +198,13 @@ class RadioAdCoordinator:
                         elif not confirmed:
                             self.data.marker_last_on = None
                         self._notify()
+            except asyncio.CancelledError:
+                raise
             except Exception:  # noqa: BLE001
                 self._diag["icy_err"] += 1
                 _LOGGER.warning("ICY poll failed", exc_info=True)
+                await asyncio.sleep(max(poll, 15))  # back off after a failure
+                continue
             await asyncio.sleep(poll)
 
     # ---------- B: jingle audio tap ----------

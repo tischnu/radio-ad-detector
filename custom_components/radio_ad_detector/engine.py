@@ -52,24 +52,37 @@ def band_matrix(pcm):
     return ((feats - mu) / sd).astype(np.float32)
 
 
-def match_last_window(pcm_tail, templates):
-    """Best (score, template_index) over the template library for the
-    alignment whose END is the newest frame of pcm_tail."""
+def match_last_window(pcm_tail, templates, scan_frames=4):
+    """Best (score, template_index) over the template library for alignments
+    whose END falls inside the newest chunk (the `scan_frames` frames ending
+    at the newest one).
+
+    The self-peak of a fingerprint template is exactly ONE alignment wide
+    (measured 2026-12-30: 1.00 at the peak, <=0.41 on both neighbours), so
+    the alignment grid must be sampled with NO stride: every alignment is
+    tested once as its end frame arrives (the tap advances 4 frames per
+    0.5-s ffmpeg chunk; a 4-frame scan window covers exactly the newly
+    arrived alignments). A newest-frame-only rule misses ~3 of 4 blocks.
+    """
     if not isinstance(templates, list):
         templates = [templates]
     best = None
+    feats = band_matrix(pcm_tail)
+    n = feats.shape[0]
+    if n == 0:
+        return None
+    w = feats / (np.linalg.norm(feats, axis=1, keepdims=True) + 1e-6)
     for idx, entry in enumerate(templates):
         template = entry[0] if isinstance(entry, tuple) else entry
-        feats = band_matrix(pcm_tail)
         L = template.shape[0]
-        if feats.shape[0] < L:
+        if n < L:
             continue
         t = template / (np.linalg.norm(template, axis=1, keepdims=True) + 1e-6)
-        window = feats[-L:]
-        w = window / (np.linalg.norm(window, axis=1, keepdims=True) + 1e-6)
-        score = float((w * t).sum(axis=1).mean())
-        if best is None or score > best[0]:
-            best = (score, idx)
+        for e in range(max(L - 1, n - scan_frames), n):
+            window = w[e - L + 1: e + 1]
+            score = float((window * t).sum(axis=1).mean())
+            if best is None or score > best[0]:
+                best = (score, idx)
     return best
 
 
