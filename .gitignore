@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 # raw recordings before they are trimmed and labelled
 jingles/*/raw/
+# capture recordings stay local only - never published
+jingles/*/captures/
