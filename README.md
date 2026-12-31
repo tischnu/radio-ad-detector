@@ -18,7 +18,7 @@ ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 | Station | Intro | Outro | Typical ad slots |
 |---|---|---|---|
 | WDR 1LIVE | ✓ | ✓ | `46-56` |
-| WDR 2 | ✓ | – | `58-59` |
+| WDR 2 | ✓ | ✓ | `58-59` |
 
 **Add a station:** [docs/jingle-extraction.md](docs/jingle-extraction.md) —
 the agent playbook: record a few ad breaks, align the copies, cut the
