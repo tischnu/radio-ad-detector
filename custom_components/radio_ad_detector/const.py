@@ -14,6 +14,7 @@ CONF_FALLBACK_URL = "fallback_stream_url"
 CONF_AD_SLOTS = "ad_slots"
 CONF_MAX_AD_MINUTES = "max_ad_minutes"
 CONF_CONFIDENCE = "confidence"
+CONF_END_MINUTES = "end_minutes"
 
 DEFAULT_AD_SLOTS = "46-56"
 DEFAULT_MAX_AD_MINUTES = 4.0
@@ -35,6 +36,17 @@ def parse_slots(text: str) -> list[tuple[int, int]]:
     if not 1 <= len(slots) <= MAX_SLOTS:
         raise ValueError(text)
     return slots
+
+
+def parse_minutes(text: str | None) -> set[int]:
+    """Parse "0, 30" into minutes of the hour; empty text gives an empty set."""
+    minutes = set()
+    for part in filter(None, (p.strip() for p in (text or "").split(","))):
+        minute = int(part)
+        if not 0 <= minute <= 59:
+            raise ValueError(part)
+        minutes.add(minute)
+    return minutes
 
 
 def minute_in_slots(minute: int, slots: list[tuple[int, int]]) -> bool:

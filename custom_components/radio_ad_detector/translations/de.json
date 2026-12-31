@@ -20,19 +20,22 @@
         "data": {
           "ad_slots": "Werbe-Slots (Minuten der Stunde)",
           "max_ad_minutes": "Maximale Länge des Werbeblocks",
+          "end_minutes": "Werbung sicher beenden um (optional)",
           "confidence": "Erkennungssicherheit",
           "fallback_stream_url": "Ersatz-Stream-URL"
         },
         "data_description": {
           "ad_slots": "Bis zu 3 Bereiche, in denen Werbeblöcke beginnen, z. B. \"46-56\" oder \"20-23, 46-56\". Enden inklusive. Zugehört wird nur in diesen Slots, während der Lautsprecher Radio spielt. Mit \"0-59\" wird die ganze Stunde zugehört.",
           "max_ad_minutes": "Der Werbe-Sensor geht nach dieser Zeit aus, wenn kein Outro-Jingle erkannt wird.",
+          "end_minutes": "Minuten der Stunde, zu denen laufende Werbung immer endet, z. B. \"0, 30\" für Nachrichten zur vollen und halben Stunde. Leer lassen, um nur Outro-Jingle und maximale Länge zu nutzen.",
           "confidence": "Mindest-Übereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erhöhen bei Fehlalarmen.",
           "fallback_stream_url": "Optional. Wird nur genutzt, wenn der Lautsprecher Live-Radio ohne sichtbare Stream-URL spielt (z. B. manche App-Sender)."
         }
       }
     },
     "error": {
-      "invalid_slots": "1 bis 3 Minutenbereiche zwischen 0 und 59 angeben, z. B. \"46-56\" oder \"20-23, 46-56\"."
+      "invalid_slots": "1 bis 3 Minutenbereiche zwischen 0 und 59 angeben, z. B. \"46-56\" oder \"20-23, 46-56\".",
+      "invalid_end_minutes": "Minuten zwischen 0 und 59 mit Komma getrennt angeben, z. B. \"0, 30\"."
     }
   },
   "entity": {

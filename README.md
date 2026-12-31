@@ -31,8 +31,9 @@ fingerprint, validate against real captures.
   plays (for Sonos, from its media content id, including the fresh access
   token) and listens to exactly that.
 - **On:** the intro jingle of an ad break is heard.
-- **Off:** the outro jingle is heard, or the maximum ad length runs out
-  (default 4 min), whichever comes first.
+- **Off:** the outro jingle is heard, the maximum ad length runs out
+  (default 4 min), or an optional force-end minute is reached (e.g. `0, 30`
+  for news), whichever comes first.
 - **When it listens:** only inside your ad slots (minutes of the hour,
   default `46-56`), only while the speaker plays a live radio stream, and only
   while the detection switch is on. Tracks (Spotify, files) are skipped. While
@@ -54,6 +55,7 @@ integration's **Configure** dialog; changes apply immediately.
 |---|---|
 | Ad slots | Up to 3 minute ranges per hour where ad breaks *start*, e.g. `46-56` or `20-23, 46-56` (inclusive, may wrap past :59). Use `0-59` to listen the whole hour. |
 | Maximum ad break length | Fallback off-timer if no outro jingle is heard (default 4 min). |
+| Force-end minutes | Optional. Minutes of the hour at which a running ad always ends, e.g. `0, 30` when news starts on the hour and half hour. Empty = off. |
 | Detection confidence | Minimum match score (default 75 %). Real jingles score 90–99 %, other audio stays below about 60 %. |
 | Fallback stream URL | Optional. Only used when the speaker plays live radio without exposing a URL (some app-provided stations). |
 
@@ -61,7 +63,7 @@ integration's **Configure** dialog; changes apply immediately.
 
 | Entity | Description |
 |---|---|
-| `binary_sensor.<speaker>_ad_playing` | **On while an ad break plays.** Attributes: `media_player`, `listening`, `stream` (without token), `started`, `trigger` (jingle and score), `last_end_reason` (`outro` / `timeout` / `disabled`). |
+| `binary_sensor.<speaker>_ad_playing` | **On while an ad break plays.** Attributes: `media_player`, `listening`, `stream` (without token), `started`, `trigger` (jingle and score), `last_end_reason` (`outro` / `timeout` / `end_minute` / `disabled`). |
 | `sensor.<speaker>_last_ad_jingle` | Time the last jingle (intro or outro) was heard; attributes `jingle`, `role`, `score`. |
 | `sensor.<speaker>_last_jingle_confidence` | Match confidence (0–1) of the last recognised jingle as a numeric state, so it graphs; attributes `jingle`, `role`, `at`, `threshold` (configured minimum). |
 | `switch.<speaker>_ad_detection` | Detection on/off. Off stops ffmpeg and all network use. |

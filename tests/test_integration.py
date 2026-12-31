@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.radio_ad_detector.const import (
     CONF_AD_SLOTS,
     CONF_CONFIDENCE,
+    CONF_END_MINUTES,
     CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
@@ -90,8 +91,24 @@ async def test_config_flow(hass: HomeAssistant) -> None:
 async def test_options_flow_validates_slots(hass: HomeAssistant, listened) -> None:
     entry = await _setup(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**OPTIONS, CONF_AD_SLOTS: "49-61"})
-    assert result["errors"] == {CONF_AD_SLOTS: "invalid_slots"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS, CONF_AD_SLOTS: "49-61", CONF_END_MINUTES: "0, 60"}
+    )
+    assert result["errors"] == {CONF_AD_SLOTS: "invalid_slots", CONF_END_MINUTES: "invalid_end_minutes"}
+
+
+async def test_end_minute_force_ends_ad(hass: HomeAssistant, listened) -> None:
+    _play(hass, SONOS_ID)
+    entry = await _setup(hass, **{CONF_END_MINUTES: "0, 30"})
+    runner = entry.runtime_data
+    runner._on_hit(Hit(INTRO, 0.95, 0))
+    runner._on_minute(dt_util.now().replace(minute=29, second=0))
+    await hass.async_block_till_done()
+    assert hass.states.get(AD).state == "on"
+    runner._on_minute(dt_util.now().replace(minute=30, second=0))
+    await hass.async_block_till_done()
+    assert hass.states.get(AD).state == "off"
+    assert hass.states.get(AD).attributes["last_end_reason"] == "end_minute"
 
 
 async def test_follows_the_speaker(hass: HomeAssistant, listened) -> None:

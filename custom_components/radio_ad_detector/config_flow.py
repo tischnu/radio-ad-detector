@@ -1,4 +1,4 @@
-"""Config flow: pick the speaker. Options: slots, max length, confidence, fallback URL."""
+"""Config flow: pick the speaker. Options: slots, max length, end minutes, confidence, fallback URL."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_AD_SLOTS,
     CONF_CONFIDENCE,
+    CONF_END_MINUTES,
     CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
@@ -25,6 +26,7 @@ from .const import (
     DEFAULT_CONFIDENCE,
     DEFAULT_MAX_AD_MINUTES,
     DOMAIN,
+    parse_minutes,
     parse_slots,
 )
 
@@ -46,6 +48,9 @@ def _options_schema(values: dict[str, Any]) -> vol.Schema:
                     min=0.5, max=30, step=0.5, unit_of_measurement="min", mode=selector.NumberSelectorMode.BOX
                 )
             ),
+            vol.Optional(
+                CONF_END_MINUTES, description={"suggested_value": values.get(CONF_END_MINUTES)}
+            ): selector.TextSelector(),
             vol.Required(
                 CONF_CONFIDENCE, default=values.get(CONF_CONFIDENCE, DEFAULT_CONFIDENCE)
             ): selector.NumberSelector(
@@ -101,7 +106,11 @@ class RadioAdDetectorOptionsFlow(OptionsFlowWithReload):
                 parse_slots(user_input[CONF_AD_SLOTS])
             except ValueError:
                 errors[CONF_AD_SLOTS] = "invalid_slots"
-            else:
+            try:
+                parse_minutes(user_input.get(CONF_END_MINUTES))
+            except ValueError:
+                errors[CONF_END_MINUTES] = "invalid_end_minutes"
+            if not errors:
                 return self.async_create_entry(data=user_input)
             values = user_input
         return self.async_show_form(step_id="init", data_schema=_options_schema(values), errors=errors)

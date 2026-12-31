@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_AD_SLOTS,
     CONF_CONFIDENCE,
+    CONF_END_MINUTES,
     CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
@@ -32,6 +33,7 @@ from .const import (
     DEFAULT_MAX_AD_MINUTES,
     PLAYING_STATES,
     minute_in_slots,
+    parse_minutes,
     parse_slots,
     public_url,
     stream_url_from_content,
@@ -61,6 +63,7 @@ class StationRunner:
         self.slots = parse_slots(options.get(CONF_AD_SLOTS, DEFAULT_AD_SLOTS))
         self.max_ad_seconds = float(options.get(CONF_MAX_AD_MINUTES, DEFAULT_MAX_AD_MINUTES)) * 60
         self.confidence = float(options.get(CONF_CONFIDENCE, DEFAULT_CONFIDENCE)) / 100
+        self.end_minutes = parse_minutes(options.get(CONF_END_MINUTES))
 
         self.enabled = True
         self.ad_playing = False
@@ -97,7 +100,7 @@ class StationRunner:
 
     @callback
     def async_start(self) -> None:
-        self._unsubs.append(async_track_time_change(self.hass, self._on_change, second=0))
+        self._unsubs.append(async_track_time_change(self.hass, self._on_minute, second=0))
         if self.media_player:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, [self.media_player], self._on_change)
@@ -125,6 +128,15 @@ class StationRunner:
     @callback
     def _on_change(self, _event: Event | datetime) -> None:
         self._evaluate()
+
+    @callback
+    def _on_minute(self, now: datetime) -> None:
+        # Fixed programme points (e.g. news at :00 and :30) end any running ad.
+        if self.ad_playing and dt_util.as_local(now).minute in self.end_minutes:
+            self._end_ad("end_minute")
+            self._notify()
+        else:
+            self._evaluate()
 
     def _speaker_stream(self) -> str | None:
         """The live stream the speaker plays now, or None (paused, track, no URL)."""
