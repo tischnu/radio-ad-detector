@@ -1,0 +1,22 @@
+{
+  "station": "WDR 2",
+  "stream_url": "https://wdr-wdr2-rheinland.icecastssl.wdr.de/wdr/wdr2/rheinland/mp3/128/stream.mp3",
+  "note": "Seconds into each trimmed capture where the jingle audio starts and ends (tools/align.py, verified with tools/scan.py). Each capture is an origin-stream recording trimmed to start 75 s before the intro onset (raw offsets: 0645 701.63 s, 0745 743.99 s, 0850 450.86 s); 0645's trim ends before its outro, 0745 and 0850 end with the raw capture.",
+  "captures": {
+    "captures/0645.mp3": {
+      "wall_start": "2026-12-31 06:45:37",
+      "intro": [74.95, 76.62],
+      "outro_note": "outro jingle starts 838.22 in the raw capture (13:58) and the raw ends mid-outro at 840 s; the intro fingerprint fires there (0.968), so the outro may share the intro audio — clean outro capture pending"
+    },
+    "captures/0745.mp3": {
+      "wall_start": "2026-12-31 07:45:30",
+      "intro": [75.0, 76.67],
+      "outro_note": "raw capture ends 850 s, before the outro (block ran past the hour)"
+    },
+    "captures/0850.mp3": {
+      "wall_start": "2026-12-31 08:50:30",
+      "intro": [75.0, 76.71],
+      "outro_note": "Tim heard the outro at ~607 s in the raw capture; the intro fingerprint does not fire there — clean outro capture pending"
+    }
+  }
+}

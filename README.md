@@ -85,6 +85,7 @@ volume.
 | Station | Intro | Outro | Typical ad slots |
 |---|---|---|---|
 | WDR 1LIVE | ✓ | ✓ | `46-56` |
+| WDR 2 | ✓ | – | `58-59` |
 
 Fingerprints are in `custom_components/radio_ad_detector/fingerprints/`. They
 are feature matrices, not audio. The reference audio, labelled captures and
