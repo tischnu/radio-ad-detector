@@ -58,3 +58,22 @@ validation (`hacs/action`) and pytest.
 ## Adding a station or jingle
 
 Follow [docs/jingle-extraction.md](docs/jingle-extraction.md) step by step.
+
+## Jingle library conventions (several intros/outros per station)
+
+- **Id = file name**: `fingerprints/<id>.json`, `jingles/<family>/<id>.wav`,
+  `id` = `<family>-<role>` for the first jingle of a role, `<family>-<role>-2`,
+  `-3`, ... for further variants (another mix, a seasonal version). The loader
+  rejects a file whose `id` differs from its stem; `tools/fingerprint.py`
+  rejects other ids; `tests/test_engine.py` checks the shipped files.
+- **Flat layout**: all fingerprints in one `fingerprints/` folder (loaded with
+  one glob), reference material in `jingles/<family>/`. No subfolders or
+  registry: the id prefix already groups a family.
+- **One hit per role**: `StreamMatcher.feed` reports only the best-scoring hit
+  per role per chunk, and the runner debounces per role (10 s), so variants
+  firing together give one detection and one `last_jingle`/confidence value.
+- **Any outro ends the ad**, whatever family started it. Cross-match
+  discipline keeps outros from firing on other stations' audio; see
+  [docs/jingle-extraction.md](docs/jingle-extraction.md#multiple-jingles-per-station).
+- **Cost** is linear in the library size and negligible: about 0.006 % of one
+  core per jingle (20 jingles: 0.13 %, measured on a laptop). No index needed.

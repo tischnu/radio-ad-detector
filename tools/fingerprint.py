@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from _common import FINGERPRINTS, JINGLES, REPO, decode, engine, write_wav
@@ -26,6 +27,8 @@ def main() -> None:
     parser.add_argument("--role", choices=[engine.ROLE_INTRO, engine.ROLE_OUTRO], required=True)
     parser.add_argument("--family", required=True, help="station family folder, e.g. wdr-1live")
     args = parser.parse_args()
+    if not re.fullmatch(rf"{re.escape(args.family)}-{args.role}(-([2-9]|[1-9]\d+))?", args.id):
+        parser.error(f"--id must be {args.family}-{args.role}, or {args.family}-{args.role}-2, -3 ... for variants")
 
     rate = engine.SAMPLE_RATE
     pcm = decode(args.capture)[int(args.start * rate): int(args.end * rate)]
