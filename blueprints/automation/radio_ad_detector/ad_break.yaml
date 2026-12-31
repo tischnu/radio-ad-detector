@@ -8,7 +8,9 @@ blueprint:
     is a group leader, the volume change applies to every speaker in the
     group and each one returns to its own previous volume. If the new media
     does not start within 5 seconds, the swap is retried (up to twice).
-    Version 1.2.0
+    An optional speaker delay holds both reactions back by the time the
+    speaker lags behind the stream.
+    Version 1.3.0
   domain: automation
   source_url: https://github.com/tischnu/radio-ad-detector/blob/main/blueprints/automation/radio_ad_detector/ad_break.yaml
   input:
@@ -52,6 +54,18 @@ blueprint:
           min: 1
           max: 60
           unit_of_measurement: min
+    speaker_delay_seconds:
+      name: Speaker delay
+      description: >-
+        How many seconds the speaker lags behind the stream. Reactions wait
+        this long so nothing is cut off before it is heard. 0 = react at once.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 90
+          step: 1
+          unit_of_measurement: s
 
 mode: single
 max_exceeded: silent
@@ -62,6 +76,7 @@ variables:
   reduction: !input volume_reduction
   swap: !input swap_media
   wait_minutes: !input max_wait_minutes
+  speaker_delay: !input speaker_delay_seconds
 
 triggers:
   - trigger: state
@@ -87,6 +102,18 @@ actions:
       old_content_type: "{{ state_attr(player, 'media_content_type') or 'music' }}"
       do_dim: "{{ reduction | float(0) > 0 and old_volumes | length > 0 }}"
       do_swap: "{{ swap is mapping and (swap.get('media_content_id') or '') != '' }}"
+  # Wait for the speaker to catch up; skip everything if the ad already ended.
+  - if: "{{ speaker_delay | int(0) > 0 }}"
+    then:
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: !input ad_sensor
+            to: "off"
+        timeout: "{{ speaker_delay | int(0) }}"
+        continue_on_timeout: true
+      - if: "{{ wait.trigger is not none }}"
+        then:
+          - stop: Ad ended during the speaker delay
   - if: "{{ do_dim }}"
     then:
       - repeat:
@@ -124,6 +151,8 @@ actions:
         to: "off"
     timeout: "{{ wait_minutes | int * 60 }}"
     continue_on_timeout: true
+  - delay:
+      seconds: "{{ speaker_delay | int(0) }}"
   - if: "{{ do_swap }}"
     then:
       - choose:

@@ -52,7 +52,7 @@ integration's **Configure** dialog; changes apply immediately.
 
 | Option | Meaning |
 |---|---|
-| Ad slots | Up to 3 minute ranges per hour where ad breaks *start*, e.g. `46-56` or `20-23, 46-56` (inclusive, may wrap past :59). |
+| Ad slots | Up to 3 minute ranges per hour where ad breaks *start*, e.g. `46-56` or `20-23, 46-56` (inclusive, may wrap past :59). Use `0-59` to listen the whole hour. |
 | Maximum ad break length | Fallback off-timer if no outro jingle is heard (default 4 min). |
 | Detection confidence | Minimum match score (default 75 %). Real jingles score 90–99 %, other audio stays below about 60 %. |
 | Fallback stream URL | Optional. Only used when the speaker plays live radio without exposing a URL (some app-provided stations). |
@@ -83,12 +83,17 @@ When the sensor turns off, it switches back to the radio (by source name if
 the player has one, otherwise by the previous media id) and restores the
 volume.
 
+**Speaker delay** (0–90 s, default 0) holds both reactions back by the time
+your speaker lags behind the stream, so the end of the programme and the
+outro are heard before the swap and the restore. If the ad sensor turns off
+again during the start delay, nothing is swapped.
+
 ## Notes
 
 - The detector usually hears the stream slightly earlier than the speaker
   plays it (speakers buffer), so it reacts before the ad is audible. For the
   same reason, the speaker may still play the last second of an ad after the
-  sensor turns off.
+  sensor turns off. Use the blueprint's speaker delay to compensate.
 - Upgrading from 0.3.0: existing entries are migrated automatically; their
   stream URL becomes the fallback URL. For the full experience, delete the
   entry and add your speaker instead.

@@ -24,7 +24,7 @@
           "fallback_stream_url": "Fallback stream URL"
         },
         "data_description": {
-          "ad_slots": "Up to 3 ranges where ad breaks start, e.g. \"46-56\" or \"20-23, 46-56\". Ends are inclusive. Listening happens only inside these slots while the speaker plays radio.",
+          "ad_slots": "Up to 3 ranges where ad breaks start, e.g. \"46-56\" or \"20-23, 46-56\". Ends are inclusive. Listening happens only inside these slots while the speaker plays radio. Use \"0-59\" to listen the whole hour.",
           "max_ad_minutes": "The ad sensor turns off after this time if no outro jingle is heard.",
           "confidence": "Minimum jingle match score. Real jingles score 90-99 %, other audio stays below 60 %. Lower it if jingles are missed, raise it on false alarms.",
           "fallback_stream_url": "Optional. Used only when the speaker plays live radio without exposing a stream URL (e.g. some app-provided stations)."

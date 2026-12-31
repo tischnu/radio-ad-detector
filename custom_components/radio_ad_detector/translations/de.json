@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Lautsprecher hinzuf?gen",
-        "description": "W?hle den Lautsprecher, auf dem du Radio h?rst (bei gruppierten Lautsprechern ein beliebiges Gruppenmitglied). Werbebl?cke werden auf dem Radiostream erkannt, den er gerade spielt; keine Stream-URL n?tig.",
+        "title": "Lautsprecher hinzufügen",
+        "description": "Wähle den Lautsprecher, auf dem du Radio hörst (bei gruppierten Lautsprechern ein beliebiges Gruppenmitglied). Werbeblöcke werden auf dem Radiostream erkannt, den er gerade spielt; keine Stream-URL nötig.",
         "data": {
           "media_player": "Lautsprecher"
         }
@@ -19,14 +19,14 @@
         "title": "Einstellungen der Werbeerkennung",
         "data": {
           "ad_slots": "Werbe-Slots (Minuten der Stunde)",
-          "max_ad_minutes": "Maximale L?nge des Werbeblocks",
+          "max_ad_minutes": "Maximale Länge des Werbeblocks",
           "confidence": "Erkennungssicherheit",
           "fallback_stream_url": "Ersatz-Stream-URL"
         },
         "data_description": {
-          "ad_slots": "Bis zu 3 Bereiche, in denen Werbebl?cke beginnen, z. B. \"46-56\" oder \"20-23, 46-56\". Enden inklusive. Zugeh?rt wird nur in diesen Slots, w?hrend der Lautsprecher Radio spielt.",
+          "ad_slots": "Bis zu 3 Bereiche, in denen Werbeblöcke beginnen, z. B. \"46-56\" oder \"20-23, 46-56\". Enden inklusive. Zugehört wird nur in diesen Slots, während der Lautsprecher Radio spielt. Mit \"0-59\" wird die ganze Stunde zugehört.",
           "max_ad_minutes": "Der Werbe-Sensor geht nach dieser Zeit aus, wenn kein Outro-Jingle erkannt wird.",
-          "confidence": "Mindest-?bereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erh?hen bei Fehlalarmen.",
+          "confidence": "Mindest-Übereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erhöhen bei Fehlalarmen.",
           "fallback_stream_url": "Optional. Wird nur genutzt, wenn der Lautsprecher Live-Radio ohne sichtbare Stream-URL spielt (z. B. manche App-Sender)."
         }
       }
@@ -38,7 +38,7 @@
   "entity": {
     "binary_sensor": {
       "ad_playing": {
-        "name": "Werbung l?uft"
+        "name": "Werbung läuft"
       }
     },
     "sensor": {
