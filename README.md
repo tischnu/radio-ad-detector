@@ -13,6 +13,17 @@ ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 
 ![The HA house character smashing a smart speaker blaring radio advertisements](docs/explainer.jpg)
 
+## Stations in the library
+
+| Station | Intro | Outro | Typical ad slots |
+|---|---|---|---|
+| WDR 1LIVE | ✓ | ✓ | `46-56` |
+| WDR 2 | ✓ | – | `58-59` |
+
+**Add a station:** [docs/jingle-extraction.md](docs/jingle-extraction.md) —
+the agent playbook: record a few ad breaks, align the copies, cut the
+fingerprint, validate against real captures.
+
 ## How it works
 
 - **Setup:** pick the speaker you listen to the radio on. That's it. No
@@ -34,15 +45,7 @@ ready-made [blueprint](#blueprint-dim-or-play-something-else) is included.
 - **Any station in the library:** every stream is matched against all known
   jingles, so switching stations or changed stream URLs just work.
 
-## Install
-
-1. Home Assistant 2026.11+ → **Settings** → **Marketplace** → ⋮ →
-   **Custom repositories** → add `https://github.com/tischnu/radio-ad-detector`,
-   type *Integration*, then install **Radio Ad Detector**.
-2. Add a speaker:
-   [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=radio_ad_detector)
-   For grouped (synced) speakers, add one member of the group; they all play
-   the same stream.
+## Tuning
 
 The entities appear on the speaker's device. Tune them under the
 integration's **Configure** dialog; changes apply immediately.
@@ -79,18 +82,6 @@ blueprint can:
 When the sensor turns off, it switches back to the radio (by source name if
 the player has one, otherwise by the previous media id) and restores the
 volume.
-
-## Stations in the library
-
-| Station | Intro | Outro | Typical ad slots |
-|---|---|---|---|
-| WDR 1LIVE | ✓ | ✓ | `46-56` |
-| WDR 2 | ✓ | – | `58-59` |
-
-Fingerprints are in `custom_components/radio_ad_detector/fingerprints/`. They
-are feature matrices, not audio. The reference audio, labelled captures and
-how to add a station are in [`jingles/`](jingles) and
-[docs/jingle-extraction.md](docs/jingle-extraction.md).
 
 ## Notes
 
