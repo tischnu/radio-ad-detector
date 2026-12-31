@@ -2,70 +2,106 @@ blueprint:
   name: Radio ad break - dim or play something else
   description: >-
     When a Radio Ad Detector "Ad playing" sensor turns on while its speaker
-    plays, lower the volume and/or play other media. When the sensor turns
-    off again (outro jingle or timeout), the speaker goes back to the radio
-    and its previous volume. Both options can be combined. When the speaker
-    is a group leader, the volume change applies to every speaker in the
-    group and each one returns to its own previous volume. If the new media
-    does not start within 5 seconds, the swap is retried (up to twice).
-    An optional speaker delay holds both reactions back by the time the
-    speaker lags behind the stream.
+    plays radio, this automation lowers the volume and/or plays something
+    else. When the sensor turns off (outro jingle, timeout or force-end
+    minute), the speaker goes back to the radio at its previous volume.
+
+
+    **Which speakers:** the speaker belonging to the ad sensor. If it is
+    grouped with others, the whole group is included automatically: every
+    group member is dimmed and gets its own volume back, and the replacement
+    media plays on the whole group.
+
+
     Version 1.3.0
   domain: automation
+  homeassistant:
+    min_version: 2024.6.0
   source_url: https://github.com/tischnu/radio-ad-detector/blob/main/blueprints/automation/radio_ad_detector/ad_break.yaml
   input:
     ad_sensor:
       name: Ad sensor
+      description: >-
+        The "Ad playing" sensor of your speaker. Its speaker (and any speakers
+        grouped with it) is what this automation controls.
       selector:
         entity:
           filter:
             - integration: radio_ad_detector
               domain: binary_sensor
-    player_override:
-      name: Speaker (optional)
-      description: Leave empty; the speaker is taken from the ad sensor. Only set it to control a different player.
-      default: ""
-      selector:
-        entity:
-          filter:
-            - domain: media_player
-    volume_reduction:
-      name: Lower volume by
-      description: Percent of the current volume to drop during the ad. 0 = keep the volume, 100 = mute.
-      default: 0
-      selector:
-        number:
-          min: 0
-          max: 100
-          step: 5
-          unit_of_measurement: "%"
-    swap_media:
-      name: Play instead (optional)
-      description: A playlist, favourite or other station to play during the ad. Leave empty to stay on the radio.
-      default: {}
-      selector:
-        media: {}
-    max_wait_minutes:
-      name: Give up after
-      description: Restore anyway if the ad sensor has not turned off after this long.
-      default: 15
-      selector:
-        number:
-          min: 1
-          max: 60
-          unit_of_measurement: min
-    speaker_delay_seconds:
-      name: Speaker delay
-      description: >-
-        How many seconds the speaker lags behind the stream. Reactions wait
-        this long so nothing is cut off before it is heard. 0 = react at once.
-      default: 0
-      selector:
-        number:
-          min: 0
-          max: 90
-          step: 1
-          unit_of_measurement: s
+    during_ad:
+      name: During the ad
+      icon: mdi:volume-low
+      input:
+        volume_reduction:
+          name: Lower volume by
+          description: >-
+            Share of the current volume to drop while the ad plays.
+            0 = keep the volume, 100 = mute. Applies to every speaker in the
+            group.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 100
+              step: 5
+              unit_of_measurement: "%"
+        swap_media:
+          name: Play instead (optional)
+          description: >-
+            A playlist, favourite or other station to play while the ad runs.
+            The speaker you choose inside this picker is only used to browse
+            its favourites and playlists; playback always happens on the ad
+            sensor's speaker (and its group). Leave empty to stay on the radio.
+          default: {}
+          selector:
+            media: {}
+    timing:
+      name: Timing
+      icon: mdi:timer-outline
+      input:
+        speaker_delay_seconds:
+          name: Speaker delay
+          description: >-
+            How many seconds your speaker plays behind the live stream (Sonos
+            buffers, for example). The automation waits this long before
+            reacting at the start and at the end, so nothing is cut off. If
+            the ad is over before the delay has passed, nothing happens.
+            0 = react at once.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 90
+              step: 1
+              unit_of_measurement: s
+        max_wait_minutes:
+          name: Give up after
+          description: >-
+            Go back to the radio anyway if the ad sensor is still on after
+            this long.
+          default: 15
+          selector:
+            number:
+              min: 1
+              max: 60
+              unit_of_measurement: min
+    advanced:
+      name: Advanced
+      icon: mdi:cog-outline
+      collapsed: true
+      input:
+        player_override:
+          name: Control a different speaker instead (optional)
+          description: >-
+            Leave empty in almost all cases. If set, this speaker is controlled
+            instead of the ad sensor's speaker (it replaces it, it is not
+            added). Its group members are included as well.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: media_player
 
 mode: single
 max_exceeded: silent

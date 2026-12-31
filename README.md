@@ -72,23 +72,30 @@ integration's **Configure** dialog; changes apply immediately.
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftischnu%2Fradio-ad-detector%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fradio_ad_detector%2Fad_break.yaml)
 
-Pick the ad sensor; the speaker comes with it. When an ad starts, the
-blueprint can:
+Pick the ad sensor; its speaker comes with it. If that speaker is grouped,
+the whole group is included automatically. While an ad runs, the blueprint
+can:
 
-- **lower the volume** by a percentage of the current volume (`0` = off,
-  `100` = mute) — grouped speakers are dimmed together and each returns to
-  its own volume, and/or
-- **play other media** (a playlist, favourite or another station). Leave it
-  empty to stay on the radio.
+- **lower the volume** by a share of the current volume (`0` = off,
+  `100` = mute): every speaker in the group is dimmed and gets its own
+  volume back afterwards, and/or
+- **play something else** (a playlist, favourite or another station) on the
+  speaker and its group. The speaker inside the media picker is only used to
+  browse favourites; playback always happens on the ad sensor's speaker.
+  Leave it empty to stay on the radio.
 
 When the sensor turns off, it switches back to the radio (by source name if
 the player has one, otherwise by the previous media id) and restores the
 volume.
 
-**Speaker delay** (0–90 s, default 0) holds both reactions back by the time
-your speaker lags behind the stream, so the end of the programme and the
-outro are heard before the swap and the restore. If the ad sensor turns off
-again during the start delay, nothing is swapped.
+**Timing:** *Speaker delay* (0–90 s, default 0) holds both reactions back by
+the time your speaker lags behind the stream, so the end of the programme and
+the outro are heard before the swap and the restore. If the ad is over before
+the delay has passed, nothing happens. *Give up after* restores anyway if the
+sensor stays on too long.
+
+**Advanced:** *Control a different speaker instead* replaces the ad sensor's
+speaker (it does not add one). Leave it empty in almost all cases.
 
 ## Notes
 
