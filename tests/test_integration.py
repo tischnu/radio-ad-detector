@@ -152,6 +152,19 @@ async def test_keeps_stream_during_ad_and_ends_on_outro_or_timeout(hass: HomeAss
     assert hass.states.get(AD).attributes["last_end_reason"] == "timeout"
 
 
+async def test_intro_variant_right_after_intro_is_debounced(hass: HomeAssistant, listened) -> None:
+    _play(hass, SONOS_ID)
+    entry = await _setup(hass)
+    runner = entry.runtime_data
+    runner._on_hit(Hit(INTRO, 0.95, 0))
+    runner._on_hit(Hit(Jingle("t-intro-2", "intro", "t", INTRO.frames), 0.8, 0))
+    await hass.async_block_till_done()
+    assert runner.last_jingle == runner.ad_trigger == {"jingle": "t-intro", "role": "intro", "score": 0.95}
+    runner._on_hit(Hit(OUTRO, 0.9, 0))  # other role: not debounced
+    await hass.async_block_till_done()
+    assert hass.states.get(AD).state == "off"
+
+
 async def test_switch_off_stops_everything(hass: HomeAssistant, listened) -> None:
     _play(hass, SONOS_ID)
     entry = await _setup(hass)

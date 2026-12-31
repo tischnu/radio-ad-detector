@@ -89,6 +89,8 @@ def load_fingerprint(path: Path) -> Jingle:
         raise ValueError(f"{path}: feature {data.get('feature')!r} != {FEATURE_ID!r}")
     if data["role"] not in (ROLE_INTRO, ROLE_OUTRO):
         raise ValueError(f"{path}: unknown role {data['role']!r}")
+    if data["id"] != Path(path).stem:
+        raise ValueError(f"{path}: id {data['id']!r} != file name")
     return Jingle(
         id=data["id"],
         role=data["role"],
@@ -142,7 +144,11 @@ class StreamMatcher:
         self._frames_done = 0
 
     def feed(self, pcm: np.ndarray) -> list[Hit]:
-        """Best hit per jingle among the alignments completed by this chunk."""
+        """Best hit per role among the alignments completed by this chunk.
+
+        Variants of one jingle (``x-intro``, ``x-intro-2``) that fire together
+        are reported once, as the best-scoring one.
+        """
         self._pcm = np.concatenate([self._pcm, np.asarray(pcm, dtype=np.float32)])
         new = features(self._pcm)
         n_new = new.shape[0]
@@ -152,7 +158,7 @@ class StreamMatcher:
         history = np.concatenate([self._feats, new])
         first_frame = self._frames_done - self._feats.shape[0]
         self._frames_done += n_new
-        hits = []
+        hits: dict[str, Hit] = {}
         for jingle in self.jingles:
             length = jingle.frames.shape[0]
             offset = max(0, history.shape[0] - (n_new + length - 1))
@@ -160,8 +166,9 @@ class StreamMatcher:
             if result.size == 0:
                 continue
             best = int(np.argmax(result))
-            if result[best] >= self.threshold:
+            score = float(result[best])
+            if score >= self.threshold and score > getattr(hits.get(jingle.role), "score", 0.0):
                 start_frame = first_frame + offset + best
-                hits.append(Hit(jingle, float(result[best]), start_frame * HOP))
+                hits[jingle.role] = Hit(jingle, score, start_frame * HOP)
         self._feats = history[max(0, history.shape[0] - self._keep):] if self._keep else history[:0]
-        return hits
+        return list(hits.values())

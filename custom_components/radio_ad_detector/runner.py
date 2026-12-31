@@ -209,9 +209,11 @@ class StationRunner:
     @callback
     def _on_hit(self, hit: Hit) -> None:
         now = time.monotonic()
-        if not self.enabled or now - self._last_hit.get(hit.jingle.id, -1e9) < HIT_DEBOUNCE_SECONDS:
+        role = hit.jingle.role
+        # Per role, not per id: a variant (x-intro-2) firing right after x-intro is the same jingle.
+        if not self.enabled or now - self._last_hit.get(role, -1e9) < HIT_DEBOUNCE_SECONDS:
             return
-        self._last_hit[hit.jingle.id] = now
+        self._last_hit[role] = now
         self.last_jingle = {"jingle": hit.jingle.id, "role": hit.jingle.role, "score": round(hit.score, 3)}
         self.last_jingle_at = dt_util.utcnow()
         _LOGGER.info("%s: %s detected (score %.3f)", self.entry.title, hit.jingle.id, hit.score)

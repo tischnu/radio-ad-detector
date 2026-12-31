@@ -104,7 +104,7 @@ This writes `custom_components/radio_ad_detector/fingerprints/<id>.json`
 
 If a true copy scores low (voice-over, a different mix), add a second
 fingerprint with a suffix (`<family>-intro-2`) rather than lowering the
-default confidence.
+default confidence. See [Multiple jingles per station](#multiple-jingles-per-station).
 
 ## 7. Ship
 
@@ -112,6 +112,48 @@ default confidence.
 - Bump `version` in `manifest.json`.
 - Commit the fingerprints, `jingles/<family>/` (wav, trimmed captures,
   `labels.json`). Delete `jingles/<family>/raw/`.
+
+## Multiple jingles per station
+
+A station may have several intros or outros (another mix, a seasonal or
+weekend version, a voice-over variant). Add each as its own fingerprint.
+
+- **Naming:** `--id <family>-<role>` for the first, `<family>-<role>-2`,
+  `-3`, ... for each further variant of that role. The id is the file name
+  (`fingerprints/<id>.json`, `jingles/<family>/<id>.wav`); `fingerprint.py`
+  and the loader reject anything else. Never rename a shipped id without
+  renaming the file.
+- **Layout:** keep `fingerprints/` flat and the reference audio in
+  `jingles/<family>/`, one `labels.json` per family. Labels stay per role
+  (`intro`/`outro`), not per variant: the test only asks that *some* intro
+  hits inside the labelled span.
+- **Only add a variant that is really different:** first check that the
+  existing fingerprint misses the new copy (`scan.py --top 3` < 0.85). A
+  near-duplicate only adds cost.
+- **Cross-match every new variant against every existing jingle** before
+  shipping, both ways:
+  1. `python tools/scan.py "jingles/*/captures/*.mp3"` — the new fingerprint
+     may hit only spans labelled with its own role in its own family;
+     elsewhere its best non-hit must stay ≤ 0.65.
+  2. `python tools/scan.py jingles/<family>/<new-id>.wav` — every *other*
+     jingle must stay ≤ 0.65 on the new reference audio, except variants of
+     the same role and family (they may hit; they are the same jingle).
+     Fingerprints longer than the wav are not listed there; step 1 covers them.
+  3. An intro variant must not hit the station's outro and vice versa: a
+     wrong role turns the sensor on at the end of the break or off at its
+     start.
+- **Duplicate hits are fine:** if two variants fire on the same audio, the
+  matcher reports only the best-scoring one per role, and the runner
+  debounces per role, so the binary sensor, `last_jingle` and the
+  confidence sensor see one detection.
+- **Any outro ends the ad**, from any family. This keeps the state machine
+  role-only and needs nothing per station. The alternative, ending an ad
+  only on an outro of the intro's family, was considered and not built: it
+  would only help if an outro hit on the wrong station, which the
+  cross-match above already rules out, and it ties detection to `family`,
+  which is informational only.
+- **Cost:** matching is linear in the library size, about 0.006 % of one
+  core per jingle (40 jingles: 0.23 %). No index is needed.
 
 ## Lessons from 1LIVE
 
