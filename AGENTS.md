@@ -5,20 +5,20 @@ HA Marketplace via `hacs.json`). One config entry per speaker (media player):
 it follows the radio stream the speaker plays (URL taken from
 `media_content_id`) and exposes a binary sensor "Ad playing", driven by
 audio-fingerprint matching of the stations' ad jingles (intro turns on;
-outro or timeout turns off).
+outro, timeout or a force-end minute turns off).
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `custom_components/radio_ad_detector/engine.py` | Features, fingerprint format, `StreamMatcher`. **Pure numpy, no HA imports** — shared by the integration, `tools/` and tests. |
-| `custom_components/radio_ad_detector/runner.py` | `StationRunner`: follows the speaker's stream, gating (slots, playing live radio, switch), ffmpeg subprocess, ad state machine. |
+| `custom_components/radio_ad_detector/runner.py` | `StationRunner`: follows the speaker's stream, gating (slots, playing live radio, switch), ffmpeg subprocess, ad state machine (intro on; outro, timeout, force-end minute off). |
 | `custom_components/radio_ad_detector/fingerprints/*.json` | Shipped jingle fingerprints (one file per jingle, `role` = intro/outro). |
 | `custom_components/radio_ad_detector/translations/` | `en.json` (complete) and `de.json`. Custom integrations ship no `strings.json`. |
 | `custom_components/radio_ad_detector/brand/` | `icon.png` 256², `icon@2x.png` 512², trimmed, transparent (HA ≥ 2026.3 serves these). |
 | `jingles/<family>/` | Reference audio (`<id>.wav`), labelled captures (`captures/*.mp3` + `labels.json`). Not shipped. |
 | `tools/` | `capture.py`, `align.py`, `fingerprint.py`, `scan.py` — see [docs/jingle-extraction.md](docs/jingle-extraction.md). |
-| `blueprints/automation/radio_ad_detector/ad_break.yaml` | Dim/swap automation blueprint. |
+| `blueprints/automation/radio_ad_detector/ad_break.yaml` | Dim/swap automation blueprint (own version, see below). |
 | `tests/` | `test_engine.py` (matcher vs. labelled captures), `test_integration.py` (flows, state machine). |
 
 ## Invariants
@@ -39,9 +39,52 @@ outro or timeout turns off).
   switch off must stop everything.
 - `entry.data` holds only the speaker (also the unique id); everything else
   lives in `entry.options`, edited in the options flow (`OptionsFlowWithReload`).
-  Bump `ConfigFlow.VERSION` and extend `async_migrate_entry` when the schema changes.
-- Bump `version` in `manifest.json` for every release; tag the release with
-  the same version.
+  A new optional option read with a default needs no migration; bump
+  `ConfigFlow.VERSION` and extend `async_migrate_entry` only when existing
+  data must change (renamed, moved or removed keys).
+- Blueprint input keys are public API (existing automations store them):
+  never rename or remove one; change only names, descriptions and sections.
+
+## Versioning and releases
+
+Two independent versions, both [SemVer](https://semver.org), never skipping
+numbers:
+
+| What | Where | Bump |
+|---|---|---|
+| Integration | `manifest.json` `version`, git tag `vX.Y.Z`, GitHub release | see below |
+| Blueprint | `Version X.Y.Z` line in `ad_break.yaml` description | only when the blueprint changes, same rules |
+
+- **Patch** (`0.8.0` → `0.8.1`): fixes, new or rebuilt jingle fingerprints,
+  wording, translations, docs shipped with a release.
+- **Minor** (`0.8.x` → `0.9.0`): new option, entity, attribute or blueprint
+  input; changed behaviour users notice.
+- **Major**: `1.0.0` only when the user decides; after that, breaking changes
+  (removed options/entities/inputs, required reconfiguration).
+- One release = one bump, however many commits it contains. Repo-only changes
+  (AGENTS.md, tools, tests, CI) need no release.
+- Release: bump `manifest.json`, commit, tag `vX.Y.Z` on that commit, push
+  with tags, `gh release create vX.Y.Z --title "vX.Y.Z – <summary>"` with
+  MECE bullet notes.
+
+## Keep current with every change
+
+| When you change | Update |
+|---|---|
+| Fingerprints (add/remove a station or jingle) | README "Stations in the library" table |
+| Options, entities or attributes | README "Tuning" / "Entities" tables, `translations/en.json` + `de.json` |
+| Blueprint | README "Blueprint" section, blueprint description and `Version` line |
+| Tools or the jingle workflow | [docs/jingle-extraction.md](docs/jingle-extraction.md) |
+| Layout, invariants, commands, conventions | this file |
+
+## Commit messages
+
+- Subject: imperative, ≤ 72 characters, says what changed
+  (`Add force-end minutes option`). Version numbers appear only in the
+  release commit (`Release 0.8.0`), which contains just the bump.
+- Body (optional): bullets, one per change, mutually exclusive and together
+  complete; facts only, no filler or restating the diff. End with
+  `Closes #n` where it applies.
 
 ## Commands
 
