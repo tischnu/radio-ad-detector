@@ -1,7 +1,7 @@
 {
   "station": "WDR 1LIVE",
   "stream_url": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3",
-  "note": "Seconds into each capture where the jingle audio starts and ends (tools/align.py, verified with tools/scan.py). Captures are origin-stream excerpts kept as regression material.",
+  "note": "Seconds into each capture where the jingle audio starts and ends (tools/align.py, verified with tools/scan.py). Captures are origin-stream excerpts kept as regression material. Outro-only captures (0101-*) are New Year 2027 morning trims starting 75 s before the outro onset — the shipped intro/outro mixes did not air that morning; the hour-top closer is covered by wdr-1live-outro-2.",
   "captures": {
     "captures/20261229-1052.mp3": {
       "wall_start": "2026-12-29 10:52:25",
@@ -18,6 +18,21 @@
       "intro": [72.110, 74.990],
       "outro": [172.260, 175.280],
       "outro_note": "full-length outro; source of the outro fingerprint"
+    },
+    "captures/0101-0645.mp3": {
+      "wall_start": "2027-01-01 06:44:30",
+      "outro": [74.4, 80.12],
+      "outro_note": "hour-top closer, cleanest copy; source of wdr-1live-outro-2"
+    },
+    "captures/0101-0745.mp3": {
+      "wall_start": "2027-01-01 07:44:30",
+      "outro": [74.4, 80.12],
+      "outro_note": "hour-top closer, second copy (0.844)"
+    },
+    "captures/0101-0845.mp3": {
+      "wall_start": "2027-01-01 08:44:30",
+      "outro": [74.4, 80.12],
+      "outro_note": "hour-top closer, third copy (0.871); absent in the 09:45 window"
     }
   }
 }

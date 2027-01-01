@@ -1,7 +1,7 @@
 {
   "station": "WDR 2",
   "stream_url": "https://wdr-wdr2-rheinland.icecastssl.wdr.de/wdr/wdr2/rheinland/mp3/128/stream.mp3",
-  "note": "Seconds into each trimmed capture where the jingle audio starts and ends (tools/align.py, verified with tools/scan.py). Each capture is an origin-stream recording trimmed to start 75 s before the intro onset (raw offsets: 0645 701.63, 0745 743.99, 0850 450.86, 0945 769.32, 1145 784.95); 0645's trim ends before its hour's closing package, 0745 ends with the raw capture. WDR 2 rotates closing packages: hours 08/09/11 close with a ~3.9 s sting (fingerprinted as wdr2-outro); hour 06 closed with an intro-like jingle; the 5 s element at ~:59:44 in 09/11 is voiced and varies hour to hour.",
+  "note": "Seconds into each trimmed capture where the jingle audio starts and ends (tools/align.py, verified with tools/scan.py). Each capture is an origin-stream recording trimmed to start 75 s before the intro onset — or, for outro-only captures, 75 s before the outro onset — (raw offsets: 0645 701.63, 0745 743.99, 0850 450.86, 0945 769.32, 1145 784.95, 0101-0845 885.09); 0645's trim ends before its hour's closing package, 0745 ends with the raw capture. WDR 2 rotates closing packages: hours 08/09/11 and New Year 08:45 close with the ~3.9 s sting (wdr2-outro/-2/-3); 06:45 closed with an intro-like jingle; the 5 s slot at ~:59:44 is voiced and varies hour to hour.",
   "captures": {
     "captures/0645.mp3": {
       "wall_start": "2026-12-31 06:45:37",
@@ -27,6 +27,11 @@
       "wall_start": "2026-12-31 11:44:30",
       "intro": [74.9, 76.61],
       "outro": [143.05, 147.78]
+    },
+    "captures/0101-0845.mp3": {
+      "wall_start": "2027-01-01 08:44:30",
+      "outro": [74.4, 78.42],
+      "outro_note": "New Year morning: the shipped intro mix did not air (no wdr2-intro hit all morning); this hour's sting mix differs from the shipped copies (0.678) — source of wdr2-outro-3"
     }
   }
 }
