@@ -54,4 +54,5 @@ class JingleConfidenceSensor(StationEntity, SensorEntity):
             "role": jingle.get("role"),
             "at": self.runner.last_jingle_at.isoformat() if self.runner.last_jingle_at else None,
             "threshold": round(self.runner.confidence, 3),
+            "outro_threshold": round(self.runner.outro_confidence, 3),
         }

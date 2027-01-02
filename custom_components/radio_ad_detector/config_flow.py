@@ -22,9 +22,11 @@ from .const import (
     CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
+    CONF_OUTRO_CONFIDENCE,
     DEFAULT_AD_SLOTS,
     DEFAULT_CONFIDENCE,
     DEFAULT_MAX_AD_MINUTES,
+    DEFAULT_OUTRO_CONFIDENCE,
     DOMAIN,
     parse_minutes,
     parse_slots,
@@ -34,6 +36,7 @@ DEFAULT_OPTIONS = {
     CONF_AD_SLOTS: DEFAULT_AD_SLOTS,
     CONF_MAX_AD_MINUTES: DEFAULT_MAX_AD_MINUTES,
     CONF_CONFIDENCE: DEFAULT_CONFIDENCE,
+    CONF_OUTRO_CONFIDENCE: DEFAULT_OUTRO_CONFIDENCE,
 }
 
 
@@ -53,6 +56,13 @@ def _options_schema(values: dict[str, Any]) -> vol.Schema:
             ): selector.TextSelector(),
             vol.Required(
                 CONF_CONFIDENCE, default=values.get(CONF_CONFIDENCE, DEFAULT_CONFIDENCE)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=50, max=99, step=1, unit_of_measurement="%", mode=selector.NumberSelectorMode.SLIDER
+                )
+            ),
+            vol.Required(
+                CONF_OUTRO_CONFIDENCE, default=values.get(CONF_OUTRO_CONFIDENCE, DEFAULT_OUTRO_CONFIDENCE)
             ): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=50, max=99, step=1, unit_of_measurement="%", mode=selector.NumberSelectorMode.SLIDER

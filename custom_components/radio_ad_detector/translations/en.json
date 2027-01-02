@@ -22,6 +22,7 @@
           "max_ad_minutes": "Maximum ad break length",
           "end_minutes": "Force-end minutes (optional)",
           "confidence": "Detection confidence",
+          "outro_confidence": "Outro confidence",
           "fallback_stream_url": "Fallback stream URL"
         },
         "data_description": {
@@ -29,6 +30,7 @@
           "max_ad_minutes": "The ad sensor turns off after this time if no outro jingle is heard.",
           "end_minutes": "Minutes of the hour at which a running ad always ends, e.g. \"0, 30\" for news on the hour and half hour. Leave empty to rely on the outro jingle and the maximum length.",
           "confidence": "Minimum jingle match score. Real jingles score 90-99 %, other audio stays below 60 %. Lower it if jingles are missed, raise it on false alarms.",
+          "outro_confidence": "Minimum match score for the closing jingle. It only ends a running break, so a false hit merely ends the break early - keep it below the detection confidence if closings are missed.",
           "fallback_stream_url": "Optional. Used only when the speaker plays live radio without exposing a stream URL (e.g. some app-provided stations)."
         }
       }

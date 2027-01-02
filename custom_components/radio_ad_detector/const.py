@@ -14,11 +14,16 @@ CONF_FALLBACK_URL = "fallback_stream_url"
 CONF_AD_SLOTS = "ad_slots"
 CONF_MAX_AD_MINUTES = "max_ad_minutes"
 CONF_CONFIDENCE = "confidence"
+CONF_OUTRO_CONFIDENCE = "outro_confidence"
 CONF_END_MINUTES = "end_minutes"
 
 DEFAULT_AD_SLOTS = "46-56"
 DEFAULT_MAX_AD_MINUTES = 4.0
 DEFAULT_CONFIDENCE = 75
+# Outros only end a running break, so a false hit merely ends it early:
+# the outro gate sits below the intro gate (2027-01-02 sweep: intro-role
+# false peaks reach 0.72, outro-role only 0.62).
+DEFAULT_OUTRO_CONFIDENCE = 65
 MAX_SLOTS = 3
 
 PLAYING_STATES = ("playing", "buffering")

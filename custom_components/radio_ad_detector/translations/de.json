@@ -22,6 +22,7 @@
           "max_ad_minutes": "Maximale Länge des Werbeblocks",
           "end_minutes": "Werbung sicher beenden um (optional)",
           "confidence": "Erkennungssicherheit",
+          "outro_confidence": "Outro-Erkennungssicherheit",
           "fallback_stream_url": "Ersatz-Stream-URL"
         },
         "data_description": {
@@ -29,6 +30,7 @@
           "max_ad_minutes": "Der Werbe-Sensor geht nach dieser Zeit aus, wenn kein Outro-Jingle erkannt wird.",
           "end_minutes": "Minuten der Stunde, zu denen laufende Werbung immer endet, z. B. \"0, 30\" für Nachrichten zur vollen und halben Stunde. Leer lassen, um nur Outro-Jingle und maximale Länge zu nutzen.",
           "confidence": "Mindest-Übereinstimmung mit dem Jingle. Echte Jingles erreichen 90-99 %, anderes Audio bleibt unter 60 %. Senken, wenn Jingles verpasst werden; erhöhen bei Fehlalarmen.",
+          "outro_confidence": "Mindest-Übereinstimmung mit dem Outro-Jingle. Er beendet nur einen laufenden Werbeblock, ein Fehlalarm beendet ihn also höchstens etwas früh - bei verpassten Outros etwas niedriger setzen als die Erkennungssicherheit.",
           "fallback_stream_url": "Optional. Wird nur genutzt, wenn der Lautsprecher Live-Radio ohne sichtbare Stream-URL spielt (z. B. manche App-Sender)."
         }
       }
