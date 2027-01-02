@@ -33,6 +33,11 @@
       "wall_start": "2027-01-01 08:44:30",
       "outro": [74.4, 80.12],
       "outro_note": "hour-top closer, third copy (0.871); absent in the 09:45 window"
+    },
+    "captures/0102-0845.mp3": {
+      "wall_start": "2027-01-02 08:44:33 (estimated)",
+      "outro": [74.95, 76.82],
+      "outro_note": "degraded closer mix (0.680 vs wdr-1live-outro); source of wdr-1live-outro-3 (0.968)"
     }
   }
 }
