@@ -95,8 +95,8 @@ This writes `custom_components/radio_ad_detector/fingerprints/<id>.json`
    onset/offset per capture to `jingles/<family>/labels.json` (copy the
    format from `jingles/wdr-1live/labels.json`).
 3. `python tools/scan.py "jingles/*/captures/*.mp3"` across **all** families:
-   - each labelled jingle: HIT with score ≥ 0.85 (the default gates are 0.75
-     for intros and 0.65 for outros)
+   - each labelled jingle: HIT with score ≥ 0.85 (the default confidence is
+     0.65)
    - best non-hit per jingle and capture: ≤ 0.65
    - the new fingerprints must not hit another family's captures, and
      existing ones must not hit the new captures

@@ -16,8 +16,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from _common import FINGERPRINTS, JINGLES, decode, engine  # noqa: E402
 
-THRESHOLD = 0.75
-THRESHOLD_OUTRO = 0.65
+THRESHOLD = 0.75  # strict engine-level gate; the live default is user-tunable (65 %)
 CHUNK = engine.SAMPLE_RATE // 4
 
 CASES = [
@@ -32,7 +31,7 @@ def test_stream_matcher_finds_labelled_jingles(capture, spec):
     if not capture.exists():
         pytest.skip(f"{capture.name} is local-only (jingles/*/captures/ is git-ignored)")
     library = engine.load_library(FINGERPRINTS)
-    matcher = engine.StreamMatcher(library, THRESHOLD, THRESHOLD_OUTRO)
+    matcher = engine.StreamMatcher(library, THRESHOLD)
     pcm = decode(capture)
     found = set()
     for i in range(0, pcm.size, CHUNK):

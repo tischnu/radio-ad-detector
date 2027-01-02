@@ -132,12 +132,9 @@ class StreamMatcher:
     per jingle frame, far below 1 % of one core even with many jingles.
     """
 
-    def __init__(
-        self, jingles: list[Jingle], threshold: float, outro_threshold: float | None = None
-    ) -> None:
+    def __init__(self, jingles: list[Jingle], threshold: float) -> None:
         self.jingles = jingles
         self.threshold = threshold
-        self.outro_threshold = threshold if outro_threshold is None else outro_threshold
         self._keep = max((j.frames.shape[0] for j in jingles), default=1) - 1
         self.reset()
 
@@ -170,8 +167,7 @@ class StreamMatcher:
                 continue
             best = int(np.argmax(result))
             score = float(result[best])
-            limit = self.outro_threshold if jingle.role == ROLE_OUTRO else self.threshold
-            if score >= limit and score > getattr(hits.get(jingle.role), "score", 0.0):
+            if score >= self.threshold and score > getattr(hits.get(jingle.role), "score", 0.0):
                 start_frame = first_frame + offset + best
                 hits[jingle.role] = Hit(jingle, score, start_frame * HOP)
         self._feats = history[max(0, history.shape[0] - self._keep):] if self._keep else history[:0]

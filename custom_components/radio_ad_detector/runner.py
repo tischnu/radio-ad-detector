@@ -28,11 +28,9 @@ from .const import (
     CONF_FALLBACK_URL,
     CONF_MAX_AD_MINUTES,
     CONF_MEDIA_PLAYER,
-    CONF_OUTRO_CONFIDENCE,
     DEFAULT_AD_SLOTS,
     DEFAULT_CONFIDENCE,
     DEFAULT_MAX_AD_MINUTES,
-    DEFAULT_OUTRO_CONFIDENCE,
     PLAYING_STATES,
     minute_in_slots,
     parse_minutes,
@@ -65,7 +63,6 @@ class StationRunner:
         self.slots = parse_slots(options.get(CONF_AD_SLOTS, DEFAULT_AD_SLOTS))
         self.max_ad_seconds = float(options.get(CONF_MAX_AD_MINUTES, DEFAULT_MAX_AD_MINUTES)) * 60
         self.confidence = float(options.get(CONF_CONFIDENCE, DEFAULT_CONFIDENCE)) / 100
-        self.outro_confidence = float(options.get(CONF_OUTRO_CONFIDENCE, DEFAULT_OUTRO_CONFIDENCE)) / 100
         self.end_minutes = parse_minutes(options.get(CONF_END_MINUTES))
 
         self.enabled = True
@@ -184,7 +181,7 @@ class StationRunner:
     # ---- audio ---------------------------------------------------------------
 
     async def _listen(self, url: str) -> None:
-        matcher = StreamMatcher(self._jingles, self.confidence, self.outro_confidence)
+        matcher = StreamMatcher(self._jingles, self.confidence)
         while True:
             matcher.reset()
             try:
